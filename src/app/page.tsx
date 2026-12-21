@@ -48,6 +48,10 @@ const EXAMPLE: WorkloadLine[] = [
   }),
 ];
 
+// Hero preview uses the same pre-filled example workload, computed by the
+// same deterministic engine — labelled "Example" wherever shown.
+const EXAMPLE_REPORT = analyzeWorkload(EXAMPLE);
+
 function Inferred({ line, field }: { line: WorkloadLine; field: string }) {
   return line.inferredFields?.includes(field) ? (
     <span className="badge" title="Estimated by AI intake — please check">
@@ -216,29 +220,87 @@ export default function Home() {
   return (
     <main className="wrap">
       <div className="topbar">
-        <div className="brand">Token<span>Trim</span> <span className="muted" style={{ fontWeight: 400 }}>by Meterline</span></div>
+        <div className="brand">
+          <span className="mark" aria-hidden="true">T</span>
+          <span>Token<span className="grad">Trim</span></span>
+          <span className="by">by Meterline</span>
+        </div>
         <nav aria-label="Page">
           <a href="#audit">Audit</a>
           <a href="#how">How it works</a>
           <a href="#faq">FAQ</a>
+          <a className="nav-cta" href="#audit">Run free audit</a>
         </nav>
       </div>
 
       <section className="hero">
-        <h1>Find the waste in your LLM bill</h1>
-        <p className="lede">
-          Describe your workload and see, in one minute, what routing, a smaller
-          model, prompt caching and batch pricing would save — calculated from
-          published list prices, not vibes.
-        </p>
-        <p className="trust">
-          <strong>No login.</strong> Results first, email only if you want the
-          report saved. Prices checked against official provider pages on 21 Dec 2026.
-        </p>
+        <div className="hero-grid">
+          <div>
+            <span className="eyebrow"><span className="dot" aria-hidden="true" /> Free LLM cost audit</span>
+            <h1>Find the waste in your <span className="grad">LLM bill</span></h1>
+            <p className="lede">
+              Describe your workload and see, in one minute, what routing, a smaller
+              model, prompt caching and batch pricing would save — calculated from
+              published list prices, not vibes.
+            </p>
+            <div className="hero-ctas">
+              <a className="btn big" href="#audit">Audit my workload →</a>
+              <a className="btn secondary big" href="#how">How it works</a>
+            </div>
+            <p className="trust">
+              <strong>No login.</strong> Results first, email only if you want the
+              report saved. Prices checked against official provider pages on 21 Dec 2026.
+            </p>
+          </div>
+
+          <div className="preview" aria-label="Example audit preview">
+            <div className="preview-head">
+              <span className="t">Audit preview</span>
+              <span className="example-tag">Example</span>
+            </div>
+            <div className="big-save"><span className="grad">{formatUSD(EXAMPLE_REPORT.annualSavings)}/yr</span></div>
+            <p className="big-sub">
+              potential saving on the pre-filled example workload below
+              (support chat + nightly summarisation).
+            </p>
+            <div className="preview-rows">
+              {([
+                ["Routing", EXAMPLE_REPORT.leverSavings.routing],
+                ["Downgrade", EXAMPLE_REPORT.leverSavings.downgrade],
+                ["Caching", EXAMPLE_REPORT.leverSavings.caching],
+                ["Batch", EXAMPLE_REPORT.leverSavings.batch],
+              ] as const).map(([label, value]) => {
+                const max = Math.max(1, EXAMPLE_REPORT.leverSavings.routing, EXAMPLE_REPORT.leverSavings.downgrade, EXAMPLE_REPORT.leverSavings.caching, EXAMPLE_REPORT.leverSavings.batch);
+                return (
+                  <div className="preview-row" key={label}>
+                    <span>{label}</span>
+                    <span className="mini-bar" aria-hidden="true">
+                      <div style={{ width: `${Math.round((value / max) * 100)}%` }} />
+                    </span>
+                    <span className="amt">{formatUSD(value)}/mo</span>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="preview-foot">
+              <span>Current <strong className="strike">{formatUSD(EXAMPLE_REPORT.currentMonthly)}/mo</strong></span>
+              <span>Optimized <strong>{formatUSD(EXAMPLE_REPORT.optimizedMonthly)}/mo</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div className="providers">
+          <div className="p-label">Prices tracked across</div>
+          <ul>
+            {PROVIDERS.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </div>
       </section>
 
       <section className="panel" id="audit" aria-labelledby="intake-heading">
-        <h2 id="intake-heading">1. Describe it in plain English</h2>
+        <h2 id="intake-heading"><span className="step-num" aria-hidden="true">1</span>Describe it in plain English</h2>
         <p className="sub">
           Example: “We run a support chatbot on GPT-6.3 Astra, about 200k chats a
           month, roughly 2,500 tokens in and 600 out, half the prompt is the same
@@ -266,7 +328,7 @@ export default function Home() {
       </section>
 
       <section className="panel" aria-labelledby="form-heading">
-        <h2 id="form-heading">2. Check your workload lines</h2>
+        <h2 id="form-heading"><span className="step-num" aria-hidden="true">2</span>Check your workload lines</h2>
         <p className="sub">
           One line per job. Your entries are saved in this browser across reloads.
           The example below is pre-filled so you can see the shape — replace it with yours.
@@ -455,7 +517,7 @@ export default function Home() {
 
       {showResults && report && (
         <section className="panel" id="results" aria-labelledby="results-heading">
-          <h2 id="results-heading">3. Your audit</h2>
+          <h2 id="results-heading"><span className="step-num" aria-hidden="true">3</span>Your audit</h2>
           <div className="headline-grid">
             <div className="stat">
               <div className="k">Current spend</div>
@@ -467,7 +529,7 @@ export default function Home() {
               <div className="v good">{formatUSD(report.optimizedMonthly)}<span className="small muted">/mo</span></div>
               <div className="d">After routing, downgrade, caching and batch — in that order.</div>
             </div>
-            <div className="stat">
+            <div className="stat hero-stat">
               <div className="k">Potential saving</div>
               <div className="v good">{formatUSD(report.annualSavings)}<span className="small muted">/yr</span></div>
               <div className="d">{formatUSD(report.monthlySavings)}/month. With Meterline committed capacity (assumed 20% off list): {formatUSD(report.meterlineMonthly)}/mo.</div>
@@ -633,7 +695,33 @@ export default function Home() {
 
       <section className="panel" id="how">
         <h2>How it works</h2>
-        <p className="muted">
+        <div className="bento">
+          <div className="bento-card">
+            <div className="icon" aria-hidden="true">⇄</div>
+            <div className="order">Lever 01</div>
+            <h3>Route easy traffic</h3>
+            <p>Simple requests go to a small, cheap model. The hard ones keep the model they need.</p>
+          </div>
+          <div className="bento-card">
+            <div className="icon" aria-hidden="true">↓</div>
+            <div className="order">Lever 02</div>
+            <h3>Downgrade the rest</h3>
+            <p>What remains moves to the cheapest model that still meets your quality bar for the task.</p>
+          </div>
+          <div className="bento-card">
+            <div className="icon" aria-hidden="true">⚡</div>
+            <div className="order">Lever 03</div>
+            <h3>Cache the prefix</h3>
+            <p>Repeated system prompts are billed at the provider&apos;s cached-input price, not full price.</p>
+          </div>
+          <div className="bento-card">
+            <div className="icon" aria-hidden="true">◷</div>
+            <div className="order">Lever 04</div>
+            <h3>Batch what can wait</h3>
+            <p>Delay-tolerant jobs use batch or off-peak pricing instead of real-time rates.</p>
+          </div>
+        </div>
+        <p className="muted" style={{ marginTop: 22 }}>
           TokenTrim checks four levers in a fixed order — route easy requests to a
           small model, downgrade what remains to the cheapest model that meets
           your quality bar, cache the repeated prefix, then batch what can wait.

@@ -40,16 +40,18 @@ export default async function ReportPage({ params }: Props) {
     <main className="wrap">
       <div className="topbar">
         <div className="brand">
-          Token<span>Trim</span>{" "}
-          <span className="muted" style={{ fontWeight: 400 }}>by Meterline</span>
+          <span className="mark" aria-hidden="true">T</span>
+          <span>Token<span className="grad">Trim</span></span>
+          <span className="by">by Meterline</span>
         </div>
         <nav aria-label="Page">
-          <Link href="/">Run your own audit</Link>
+          <Link className="nav-cta" href="/">Run your own audit</Link>
         </nav>
       </div>
 
-      <section className="hero">
-        <h1>{formatUSD(report.annualSavings)}/year hiding in this LLM bill</h1>
+      <section className="hero report-hero">
+        <span className="eyebrow"><span className="dot" aria-hidden="true" /> Shared audit report</span>
+        <h1><span className="grad">{formatUSD(report.annualSavings)}/year</span> hiding in this LLM bill</h1>
         <p className="lede">
           A shared TokenTrim audit. Models, volumes and savings are public here;
           the owner&apos;s email and company are not.
@@ -66,7 +68,7 @@ export default async function ReportPage({ params }: Props) {
             <div className="k">Optimized spend</div>
             <div className="v good">{formatUSD(report.optimizedMonthly)}<span className="small muted">/mo</span></div>
           </div>
-          <div className="stat">
+          <div className="stat hero-stat">
             <div className="k">Potential saving</div>
             <div className="v good">{formatUSD(report.annualSavings)}<span className="small muted">/yr</span></div>
             <div className="d">With Meterline committed capacity (assumed 20% off list): {formatUSD(report.meterlineMonthly)}/mo.</div>
