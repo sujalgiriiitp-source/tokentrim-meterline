@@ -128,8 +128,8 @@ export function SavingsSimulator() {
             {PROVIDERS.map((provider) => (
               <optgroup key={provider} label={provider}>
                 {modelsForProvider(provider).map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name} — ${m.inputPer1M}/${m.outputPer1M} per 1M
+                  <option key={m.id} value={m.id} title={`${m.name} — $${m.inputPer1M} in / $${m.outputPer1M} out per 1M tokens`}>
+                    {m.name}
                   </option>
                 ))}
               </optgroup>
@@ -256,6 +256,15 @@ export function SavingsSimulator() {
 
 const LEVER_COLORS = ["#2ee6c8", "#7c8cff", "#c084fc", "#f472b6"];
 
+/** Compact money for tight spaces (donut hole): $13.8k, $950. */
+function formatCompactUSD(value: number): string {
+  if (Math.abs(value) >= 1000) {
+    const k = value / 1000;
+    return `$${k >= 100 ? Math.round(k) : k.toFixed(1)}k`;
+  }
+  return formatUSD(value);
+}
+
 export function LeverDonut({
   rows,
 }: {
@@ -301,8 +310,8 @@ export function LeverDonut({
           ))}
       </svg>
         <div className="lever-donut-center" aria-hidden="true">
-          <span className="lever-donut-total">{formatUSD(total)}/mo</span>
-          <span className="lever-donut-label">total saving</span>
+          <span className="lever-donut-total">{formatCompactUSD(total)}</span>
+          <span className="lever-donut-label">/mo total saving</span>
         </div>
       </div>
       <ul className="lever-legend">

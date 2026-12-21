@@ -146,7 +146,7 @@ export function HeroCanvas() {
 
 /* ---------------- Waterfall chart ---------------- */
 
-export function WaterfallChart({ report }: { report: Report }) {
+export function WaterfallChart({ report, includeMeterline = false }: { report: Report; includeMeterline?: boolean }) {
   const steps = useMemo(() => {
     const { routing, downgrade, caching, batch } = report.leverSavings;
     const start = report.currentMonthly;
@@ -156,7 +156,12 @@ export function WaterfallChart({ report }: { report: Report }) {
       { label: "Downgrade", value: -downgrade, kind: "down" as const },
       { label: "Caching", value: -caching, kind: "down" as const },
       { label: "Batch", value: -batch, kind: "down" as const },
-      { label: "Optimized", value: report.optimizedMonthly, kind: "total" as const },
+      ...(includeMeterline
+        ? [
+            { label: "Meterline −20%", value: -(report.optimizedMonthly - report.meterlineMonthly), kind: "down" as const },
+            { label: "With Meterline", value: report.meterlineMonthly, kind: "total" as const },
+          ]
+        : [{ label: "Optimized", value: report.optimizedMonthly, kind: "total" as const }]),
     ];
     let running = start;
     return values.map((s, i) => {
@@ -166,7 +171,7 @@ export function WaterfallChart({ report }: { report: Report }) {
       running += s.value;
       return { ...s, from: running, to: from };
     });
-  }, [report]);
+  }, [report, includeMeterline]);
 
   const max = Math.max(1, report.currentMonthly);
   const W = 720;
@@ -179,14 +184,14 @@ export function WaterfallChart({ report }: { report: Report }) {
   const slot = (W - padL - padR) / steps.length;
   const barW = Math.min(84, slot * 0.62);
   const y = (v: number) => padT + plotH * (1 - v / max);
-  const colors = ["#fb7185", "#2ee6c8", "#7c8cff", "#c084fc", "#f472b6", "#2ee6c8"];
+  const colors = ["#fb7185", "#2ee6c8", "#7c8cff", "#c084fc", "#f472b6", "#fbbf24", "#2ee6c8"];
 
   return (
     <figure className="waterfall">
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`Waterfall from current ${formatUSD(report.currentMonthly)} per month to optimized ${formatUSD(report.optimizedMonthly)} per month: routing saves ${formatUSD(report.leverSavings.routing)}, downgrade ${formatUSD(report.leverSavings.downgrade)}, caching ${formatUSD(report.leverSavings.caching)}, batch ${formatUSD(report.leverSavings.batch)} per month.`}
+        aria-label={`Waterfall from current ${formatUSD(report.currentMonthly)} per month to ${includeMeterline ? `with Meterline ${formatUSD(report.meterlineMonthly)}` : `optimized ${formatUSD(report.optimizedMonthly)}`} per month: routing saves ${formatUSD(report.leverSavings.routing)}, downgrade ${formatUSD(report.leverSavings.downgrade)}, caching ${formatUSD(report.leverSavings.caching)}, batch ${formatUSD(report.leverSavings.batch)}${includeMeterline ? `, Meterline minus 20 percent saves a further ${formatUSD(report.optimizedMonthly - report.meterlineMonthly)}` : ""} per month.`}
       >
         <defs>
           <linearGradient id="wf-grad" x1="0" y1="0" x2="0" y2="1">
@@ -249,6 +254,8 @@ export function WaterfallChart({ report }: { report: Report }) {
       <figcaption className="muted small">
         Waterfall: each lever is measured against the previous step, so the four
         savings sum exactly to current − optimized. No double-counting.
+        {includeMeterline &&
+          ` The final Meterline step is 20% off the optimized ${formatUSD(report.optimizedMonthly)}/mo, reaching ${formatUSD(report.meterlineMonthly)}/mo.`}
       </figcaption>
     </figure>
   );
@@ -474,22 +481,36 @@ export function IntakeSkeleton() {
 
 /* ---------------- Share report-card preview ---------------- */
 
-export function ShareCardPreview({ report }: { report: Report }) {
+export function ShareCardPreview({
+  report,
+  includeMeterline = false,
+  scenario = false,
+}: {
+  report: Report;
+  includeMeterline?: boolean;
+  scenario?: boolean;
+}) {
+  // Numbers sync with the headline above (scenario + Meterline toggle), so
+  // the whole screen reconciles; the note below clarifies what the actual
+  // public link contains.
+  const optimized = includeMeterline ? report.meterlineMonthly : report.optimizedMonthly;
+  const monthlySaving = Math.max(0, report.currentMonthly - optimized);
+  const annualSaving = monthlySaving * 12;
   const pct =
     report.currentMonthly > 0
-      ? Math.round((report.monthlySavings / report.currentMonthly) * 100)
+      ? Math.round((monthlySaving / report.currentMonthly) * 100)
       : 0;
   return (
     <div className="share-card" aria-label="Preview of the public report card that will be shared">
       <div className="share-card-head">
         <span className="share-brand">TokenTrim <span>by Meterline</span></span>
-        <span className="share-badge">Public report</span>
+        <span className="share-badge">{scenario || includeMeterline ? "Scenario preview" : "Public report"}</span>
       </div>
-      <div className="share-save">{formatUSD(report.annualSavings)}/yr</div>
+      <div className="share-save">{formatUSD(annualSaving)}/yr</div>
       <p className="share-sub">potential LLM saving found (−{pct}% of current bill)</p>
       <div className="share-rows">
         <span>Current <strong className="strike">{formatUSD(report.currentMonthly)}/mo</strong></span>
-        <span>Optimized <strong>{formatUSD(report.optimizedMonthly)}/mo</strong></span>
+        <span>{includeMeterline ? "With Meterline −20%" : "Optimized"} <strong>{formatUSD(optimized)}/mo</strong></span>
       </div>
       <div className="share-models">
         {report.lines.slice(0, 3).map((l) => (
@@ -499,8 +520,9 @@ export function ShareCardPreview({ report }: { report: Report }) {
         ))}
       </div>
       <p className="share-note">
-        This is what the public link shows: models, volumes and savings.
-        Your email and company are never on it.
+        {scenario || includeMeterline
+          ? "Preview synced to the scenario/toggle above so the numbers match the headline. The public link itself shows your as-entered audit (models, volumes, savings) — never your email or company."
+          : "This is what the public link shows: models, volumes and savings. Your email and company are never on it."}
       </p>
     </div>
   );

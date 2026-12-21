@@ -72,6 +72,11 @@ const EXAMPLE: WorkloadLine[] = [
 // same deterministic engine — labelled "Example" wherever shown.
 const EXAMPLE_REPORT = analyzeWorkload(EXAMPLE);
 
+// Default intake text matches the pre-filled example workload (support chat +
+// nightly summarisation), so the textarea, chips and form all agree.
+const DEFAULT_DESCRIPTION =
+  "We run a support chatbot on GPT-6.3 Astra, about 200k chats a month, roughly 2,500 tokens in and 600 out, half the prompt is the same system prompt. Plus a nightly summarisation job on Claude Sonnet 5.5, 60k tickets a month, about 4,000 tokens in and 400 out, and it can wait until morning.";
+
 function Inferred({ line, field }: { line: WorkloadLine; field: string }) {
   return line.inferredFields?.includes(field) ? (
     <span className="badge" title="Estimated by AI intake — please check">
@@ -83,7 +88,7 @@ function Inferred({ line, field }: { line: WorkloadLine; field: string }) {
 export default function Home() {
   const [lines, setLines] = useState<WorkloadLine[]>(EXAMPLE);
   const [loaded, setLoaded] = useState(false);
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(DEFAULT_DESCRIPTION);
   const [intakeBusy, setIntakeBusy] = useState(false);
   const [intakeMessage, setIntakeMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const [showResults, setShowResults] = useState(false);
@@ -117,7 +122,7 @@ export default function Home() {
         if (Array.isArray(parsed.lines) && parsed.lines.length > 0) {
           setLines(parsed.lines.filter((l) => MODEL_BY_ID.has(l.modelId)));
         }
-        if (typeof parsed.description === "string") setDescription(parsed.description);
+        if (typeof parsed.description === "string" && parsed.description.trim()) setDescription(parsed.description);
       }
     } catch {
       // Corrupt storage should never block the tool.
@@ -368,11 +373,11 @@ export default function Home() {
     const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.target.id === "workload") setFormInView(entry.isIntersecting);
+          if (entry.target.id === "workload") setFormInView(entry.isIntersecting && entry.intersectionRatio >= 0.08);
           if (entry.target.id === "results") setResultsInView(entry.isIntersecting);
         }
       },
-      { threshold: 0.08 },
+      { threshold: [0.08, 0.2] },
     );
     if (form) io.observe(form);
     if (results) io.observe(results);
@@ -396,7 +401,7 @@ export default function Home() {
     { id: "catalog", label: "Jump to model price catalog", hint: "section", keywords: "prices models flagship smallest", run: () => scrollToId("catalog") },
     { id: "faq", label: "Jump to FAQ", hint: "section", keywords: "questions data accuracy", run: () => scrollToId("faq") },
     { id: "example-rag", label: "Load RAG example description", hint: "example", keywords: "rag gemini docs qa example chip", run: () => { setDescription("Our docs Q&A assistant uses Gemini Carbon, 80k questions a month, around 6,000 input tokens with retrieved chunks and 500 output tokens. Most of the prompt repeats."); scrollToId("audit"); } },
-    { id: "example-support", label: "Load support chatbot example", hint: "example", keywords: "support chatbot gpt example chip", run: () => { setDescription("We run a support chatbot on GPT-6.3 Astra, about 200k chats a month, roughly 2,500 tokens in and 600 out, half the prompt is the same system prompt."); scrollToId("audit"); } },
+    { id: "example-support", label: "Load support + summarisation example", hint: "example", keywords: "support chatbot gpt example chip", run: () => { setDescription(DEFAULT_DESCRIPTION); scrollToId("audit"); } },
   ];
 
   const leverRows = displayReport
@@ -409,8 +414,10 @@ export default function Home() {
     : [];
   const maxLever = Math.max(1, ...leverRows.map(([, v]) => v));
 
+  const estimateVisible = formInView && !resultsInView;
+
   return (
-    <main className="wrap">
+    <main className={`wrap${estimateVisible ? " estimate-open" : ""}`}>
       <div className="topbar">
         <div className="brand">
           <span className="mark" aria-hidden="true">T</span>
@@ -531,12 +538,13 @@ export default function Home() {
         </div>
         <div className="chip-row" aria-label="Example descriptions">
           {[
+            ["Support + summarisation", DEFAULT_DESCRIPTION],
             ["Support chatbot", "We run a support chatbot on GPT-6.3 Astra, about 200k chats a month, roughly 2,500 tokens in and 600 out, half the prompt is the same system prompt."],
             ["Nightly summarisation", "A nightly ticket summarisation job on Claude Sonnet 5.5, 60k tickets a month, about 4,000 tokens in and 400 out. It can wait until morning."],
             ["RAG assistant", "Our docs Q&A assistant uses Gemini Carbon, 80k questions a month, around 6,000 input tokens with retrieved chunks and 500 output tokens. Most of the prompt repeats."],
             ["Code generation", "We generate code with Claude Fable 5.2 for about 30k requests a month, roughly 8,000 tokens in and 1,200 out. Quality matters a lot."],
           ].map(([label, text]) => (
-            <button key={label} type="button" className="chip" onClick={() => setDescription(text)}>
+            <button key={label} type="button" className={`chip${description === text ? " active" : ""}`} aria-pressed={description === text} onClick={() => setDescription(text)}>
               {label}
             </button>
           ))}
@@ -625,8 +633,8 @@ export default function Home() {
                     onChange={(e) => updateLine(line.id, { modelId: e.target.value })}
                   >
                     {modelsForProvider(model.provider).map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name} — ${m.inputPer1M}/${m.outputPer1M} per 1M
+                      <option key={m.id} value={m.id} title={`${m.name} — $${m.inputPer1M} in / $${m.outputPer1M} out per 1M tokens`}>
+                        {m.name}
                       </option>
                     ))}
                   </select>
@@ -779,7 +787,7 @@ export default function Home() {
       {showResults && report && displayReport && (
         <section className="panel reveal" id="results" aria-labelledby="results-heading">
           <div className="section-eyebrow"><span>04</span> Results</div>
-          <h2 id="results-heading"><span className="step-num" aria-hidden="true">3</span>Your audit</h2>
+          <h2 id="results-heading">Your audit</h2>
           <div className="scenario-bar" aria-label="Scenario explorer">
             <span className="scenario-label">Scenario:</span>
             <button type="button" className={`scenario-btn${scenarioQuality === null ? " active" : ""}`} aria-pressed={scenarioQuality === null} onClick={() => setScenarioQuality(null)}>
@@ -838,7 +846,17 @@ export default function Home() {
             </div>
             <LeverDonut rows={leverRows} />
           </div>
-          <WaterfallChart report={displayReport} />
+          {includeMeterline && (
+            <p className="muted small" role="status">
+              Lever bars and donut sum to {formatUSD(displayReport.monthlySavings)}/mo.
+              The headline also includes Meterline committed capacity at 20% off the
+              optimized {formatUSD(displayReport.optimizedMonthly)}/mo
+              (−{formatUSD(displayReport.optimizedMonthly - displayReport.meterlineMonthly)}/mo),
+              giving {formatUSD(displayReport.meterlineMonthly)}/mo — shown as the
+              final step in the waterfall below.
+            </p>
+          )}
+          <WaterfallChart report={displayReport} includeMeterline={includeMeterline} />
           <p className="muted small">
             Levers are applied in order and never double-counted: caching is only
             claimed on the final model mix, and batch discount is not stacked on
@@ -919,7 +937,7 @@ export default function Home() {
             or company. Email is only asked now, after your results.
           </p>
           <div className="share-layout">
-            <ShareCardPreview report={report} />
+            <ShareCardPreview report={displayReport} includeMeterline={includeMeterline} scenario={scenarioQuality !== null} />
             <div>
           <div className="grid">
             <div>
@@ -1002,7 +1020,7 @@ export default function Home() {
       )}
 
       <section className="panel reveal" id="how">
-        <div className="section-eyebrow"><span>05</span> Method</div>
+        <div className="section-eyebrow"><span>{showResults && report ? "05" : "04"}</span> Method</div>
         <h2>How it works</h2>
         <p className="sub">
           The engine decides in a fixed order, so savings never double-count.
@@ -1021,7 +1039,7 @@ export default function Home() {
       </section>
 
       <section className="panel reveal" id="catalog" aria-labelledby="catalog-heading">
-        <div className="section-eyebrow"><span>06</span> Model catalog</div>
+        <div className="section-eyebrow"><span>{showResults && report ? "06" : "05"}</span> Model catalog</div>
         <h2 id="catalog-heading">The price spread is the opportunity</h2>
         <p className="sub">
           Flagship vs smallest model in every provider group we track. When the
@@ -1032,7 +1050,7 @@ export default function Home() {
       </section>
 
       <section className="panel faq reveal" id="faq">
-        <div className="section-eyebrow"><span>07</span> Questions</div>
+        <div className="section-eyebrow"><span>{showResults && report ? "07" : "06"}</span> Questions</div>
         <h2>FAQ</h2>
         <div className="faq-grid">
           <details className="faq-item" open>
@@ -1104,7 +1122,7 @@ export default function Home() {
       <CursorRing />
       <EstimateBar
         report={report}
-        visible={formInView && !resultsInView}
+        visible={estimateVisible}
         onCalculate={calculate}
       />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} actions={paletteActions} />
