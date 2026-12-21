@@ -1,0 +1,35 @@
+# Build Log
+
+Assignment received 18 December 2026; deadline 24 December 2026, 11:59 PM
+IST (release date + 6 days). One entry per day for all six days
+(19–24 December), in the exact required format. Compare with `git log`.
+
+## Day 1 — 2026-12-19
+
+- **Hours worked:** _[Candidate: fill in your real hours and what you actually did. If you did not work, write 0 and the reason.]_
+- **Shipped today:** _[Candidate: fill in truthfully.]_
+- **Learned:** _[Candidate: fill in.]_
+- **Stuck on:** _[Candidate: fill in.]_
+- **Tomorrow:** _[Candidate: fill in.]_
+
+## Day 2 — 2026-12-20
+
+- **Hours worked:** _[Candidate: fill in your real hours and what you actually did. If you did not work, write 0 and the reason.]_
+- **Shipped today:** _[Candidate: fill in truthfully.]_
+- **Learned:** _[Candidate: fill in.]_
+- **Stuck on:** _[Candidate: fill in.]_
+- **Tomorrow:** _[Candidate: fill in.]_
+
+## Day 3 — 2026-12-21
+
+- **Hours worked:** _[Candidate: fill in your real hours for today before submission. Session started 23:37 IST.]_
+- **Shipped today:** Read the full 8-page brief and the submission form. Researched official pricing for OpenAI, Anthropic, Gemini, Mistral, DeepSeek and open-weight models on Together (all checked 21 Dec 2026, recorded in PRICING_SOURCES.md). Built the TokenTrim MVP end to end: multi-line workload form with localStorage persistence, plain-English intake route with schema validation/rate limit/daily spend cap and manual fallback, deterministic cost engine (routing → downgrade → caching → batch, no double-counting), results page with lever chart and top-3 models per line, lead capture, shareable `/r/[id]` reports with dynamic OG image and Twitter tags. 12 automated tests passing; lint, type-check and production build green; verified home, report creation, lead capture and OG image against a local production server. Drafted ARCHITECTURE, PRICING_SOURCES, MODEL_TIERS, PROMPTS, GTM, UNIT_ECONOMICS, METRICS, LANDING_COPY, TESTS and README.
+- **Learned:** The brief's suggested open-weight row (Llama on Groq/Together) no longer has public per-token pricing as of Dec 2026 — Groq lists Llama chat as Enterprise/contact-sales and Together's serverless catalog has no Llama chat models. DeepSeek also has only two first-party API models and no batch API (off-peak pricing instead). Both findings changed the catalog design.
+- **Stuck on:** No GitHub login, deployment account, Supabase, Resend or LLM key configured yet, so intake email/backend are code-complete but not live. Customer conversations (3 real people) not started — these cannot be faked and need outreach tomorrow.
+- **Tomorrow:** Confirm assignment receipt date/deadline. Create public GitHub repo and push the repo. Deploy to Vercel, wire Supabase + Resend + LLM key, test intake live, take screenshots, start customer-conversation outreach.
+
+<!--
+Days 4-6 (22-24 Dec): add one entry per day in the same format, on the day.
+A day off still gets an entry with 0 hours and a one-line reason.
+Do not backfill or invent entries; git history is compared with this log.
+-->
