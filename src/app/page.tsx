@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { analyzeWorkload, formatUSD, EASY_SHARE } from "@/lib/engine";
 import { MODELS, MODEL_BY_ID, PROVIDERS, modelsForProvider, type ProviderGroup } from "@/lib/models";
 import {
@@ -10,6 +10,19 @@ import {
   LeverDonut,
   SavingsSimulator,
 } from "./components/visuals";
+import {
+  CommandPalette,
+  CursorRing,
+  EstimateBar,
+  HeroCanvas,
+  IntakeSkeleton,
+  Marquee,
+  ShareCardPreview,
+  Toasts,
+  WaterfallChart,
+  type PaletteAction,
+  type Toast,
+} from "./components/phase3";
 import {
   QUALITY_LABELS,
   QUALITY_LEVELS,
@@ -79,6 +92,19 @@ export default function Home() {
   const [lead, setLead] = useState({ email: "", company: "", role: "", spendBand: "unknown" });
   const [leadMessage, setLeadMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const [leadBusy, setLeadBusy] = useState(false);
+  const [scenarioQuality, setScenarioQuality] = useState<QualityLevel | null>(null);
+  const [includeMeterline, setIncludeMeterline] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [formInView, setFormInView] = useState(false);
+  const [resultsInView, setResultsInView] = useState(false);
+  const toastId = useRef(0);
+
+  const pushToast = useCallback((text: string) => {
+    const id = ++toastId.current;
+    setToasts((prev) => [...prev.slice(-2), { id, text }]);
+    window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 4200);
+  }, []);
 
   // Restore form state across reloads. localStorage only exists client-side,
   // so this one-time hydration setState in an effect is intentional.
@@ -117,6 +143,30 @@ export default function Home() {
     }
   }, [lines]);
 
+  // Scenario explorer: same lines, quality requirement overridden for all
+  // lines, re-run through the same deterministic engine instantly.
+  const scenarioReport = useMemo(() => {
+    if (!scenarioQuality) return null;
+    try {
+      return analyzeWorkload(lines.map((l) => ({ ...l, quality: scenarioQuality })));
+    } catch {
+      return null;
+    }
+  }, [lines, scenarioQuality]);
+  const displayReport = scenarioReport ?? report;
+
+  const calculate = useCallback(() => {
+    setShowResults(true);
+    setShareUrl(null);
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    requestAnimationFrame(() => {
+      document.getElementById("results")?.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "start",
+      });
+    });
+  }, []);
+
   const updateLine = (id: string, patch: Partial<WorkloadLine>) =>
     setLines((prev) =>
       prev.map((l) =>
@@ -151,6 +201,7 @@ export default function Home() {
       }
       setLines(data.lines);
       setShareUrl(null);
+      pushToast("Workload extracted — check the inferred fields below.");
       setIntakeMessage({
         kind: "ok",
         text: "Filled in below. Fields marked “inferred” were estimated — check them, edit anything, then calculate.",
@@ -201,6 +252,7 @@ export default function Home() {
         setLeadMessage({ kind: "error", text: data.error ?? "Something went wrong. Please try again." });
         return;
       }
+      pushToast("Report saved.");
       setLeadMessage({
         kind: "ok",
         text: data.emailSent
@@ -252,12 +304,107 @@ export default function Home() {
     return () => document.removeEventListener("pointermove", onMove);
   }, []);
 
-  const leverRows = report
+  // Magnetic primary CTAs + hero parallax (transform-only, motion-safe).
+  useEffect(() => {
+    if (
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      window.matchMedia("(hover: none), (pointer: coarse)").matches
+    ) {
+      return;
+    }
+    const cleanups: Array<() => void> = [];
+    document
+      .querySelectorAll<HTMLElement>(".hero-ctas .btn.big, .sim-cta")
+      .forEach((btn) => {
+        const onMove = (e: PointerEvent) => {
+          const r = btn.getBoundingClientRect();
+          const dx = e.clientX - (r.left + r.width / 2);
+          const dy = e.clientY - (r.top + r.height / 2);
+          btn.style.transform = `translate(${dx * 0.14}px, ${dy * 0.22 - 2}px)`;
+        };
+        const onLeave = () => {
+          btn.style.transform = "";
+        };
+        btn.addEventListener("pointermove", onMove);
+        btn.addEventListener("pointerleave", onLeave);
+        cleanups.push(() => {
+          btn.removeEventListener("pointermove", onMove);
+          btn.removeEventListener("pointerleave", onLeave);
+        });
+      });
+    const hero = document.querySelector<HTMLElement>(".hero");
+    const preview = document.querySelector<HTMLElement>(".hero .preview");
+    const onHeroMove = (e: PointerEvent) => {
+      if (!hero || !preview) return;
+      const r = hero.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / r.width - 0.5;
+      const ny = (e.clientY - r.top) / r.height - 0.5;
+      preview.style.translate = `${nx * -12}px ${ny * -9}px`;
+      hero.style.setProperty("--parallax-x", `${nx * 22}px`);
+    };
+    hero?.addEventListener("pointermove", onHeroMove, { passive: true });
+    cleanups.push(() => hero?.removeEventListener("pointermove", onHeroMove));
+    return () => cleanups.forEach((fn) => fn());
+  }, []);
+
+  // Cmd/Ctrl+K command palette.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Live estimate bar: visible while the audit form is on screen, hidden
+  // once results are on screen.
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const form = document.getElementById("workload");
+    const results = document.getElementById("results");
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.target.id === "workload") setFormInView(entry.isIntersecting);
+          if (entry.target.id === "results") setResultsInView(entry.isIntersecting);
+        }
+      },
+      { threshold: 0.08 },
+    );
+    if (form) io.observe(form);
+    if (results) io.observe(results);
+    return () => io.disconnect();
+  }, [showResults]);
+
+  const scrollToId = (id: string) => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(id)?.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  };
+
+  const paletteActions: PaletteAction[] = [
+    { id: "simulator", label: "Jump to live simulator", hint: "section", keywords: "slider estimate try", run: () => scrollToId("simulator") },
+    { id: "audit", label: "Jump to plain-English intake", hint: "section", keywords: "describe ai form audit", run: () => scrollToId("audit") },
+    { id: "workload", label: "Jump to workload lines", hint: "section", keywords: "form models edit lines", run: () => scrollToId("workload") },
+    { id: "calculate", label: "Calculate my savings", hint: "action", keywords: "run audit results savings", run: calculate },
+    { id: "how", label: "Jump to how it works", hint: "section", keywords: "pipeline levers routing caching batch", run: () => scrollToId("how") },
+    { id: "catalog", label: "Jump to model price catalog", hint: "section", keywords: "prices models flagship smallest", run: () => scrollToId("catalog") },
+    { id: "faq", label: "Jump to FAQ", hint: "section", keywords: "questions data accuracy", run: () => scrollToId("faq") },
+    { id: "example-rag", label: "Load RAG example description", hint: "example", keywords: "rag gemini docs qa example chip", run: () => { setDescription("Our docs Q&A assistant uses Gemini Carbon, 80k questions a month, around 6,000 input tokens with retrieved chunks and 500 output tokens. Most of the prompt repeats."); scrollToId("audit"); } },
+    { id: "example-support", label: "Load support chatbot example", hint: "example", keywords: "support chatbot gpt example chip", run: () => { setDescription("We run a support chatbot on GPT-6.3 Astra, about 200k chats a month, roughly 2,500 tokens in and 600 out, half the prompt is the same system prompt."); scrollToId("audit"); } },
+  ];
+
+  const leverRows = displayReport
     ? ([
-        ["Routing easy traffic", report.leverSavings.routing],
-        ["Model downgrade", report.leverSavings.downgrade],
-        ["Prompt caching", report.leverSavings.caching],
-        ["Batch / off-peak", report.leverSavings.batch],
+        ["Routing easy traffic", displayReport.leverSavings.routing],
+        ["Model downgrade", displayReport.leverSavings.downgrade],
+        ["Prompt caching", displayReport.leverSavings.caching],
+        ["Batch / off-peak", displayReport.leverSavings.batch],
       ] as const)
     : [];
   const maxLever = Math.max(1, ...leverRows.map(([, v]) => v));
@@ -274,15 +421,28 @@ export default function Home() {
           <a href="#audit">Audit</a>
           <a href="#how">How it works</a>
           <a href="#faq">FAQ</a>
+          <button type="button" className="palette-btn" onClick={() => setPaletteOpen(true)} aria-label="Open quick actions (Command K)">
+            <span aria-hidden="true">⌘K</span> Quick actions
+          </button>
           <a className="nav-cta" href="#audit">Run free audit</a>
         </nav>
       </div>
 
       <section className="hero">
+        <HeroCanvas />
         <div className="hero-grid">
           <div>
             <span className="eyebrow"><span className="dot" aria-hidden="true" /> Free LLM cost audit</span>
-            <h1>Find the waste in your <span className="grad">LLM bill</span></h1>
+            <h1 aria-label="Find the waste in your LLM bill">
+              {["Find", "the", "waste", "in", "your"].map((w, i) => (
+                <span className="word" key={w} aria-hidden="true">
+                  <span style={{ "--i": i } as CSSProperties}>{w}&nbsp;</span>
+                </span>
+              ))}
+              <span className="word" aria-hidden="true">
+                <span className="grad" style={{ "--i": 5 } as CSSProperties}>LLM&nbsp;bill</span>
+              </span>
+            </h1>
             <p className="lede">
               Describe your workload and see, in one minute, what routing, a smaller
               model, prompt caching and batch pricing would save — calculated from
@@ -344,7 +504,10 @@ export default function Home() {
         </div>
       </section>
 
+      <Marquee />
+
       <section className="panel sim-panel reveal" id="simulator" aria-labelledby="sim-heading">
+        <div className="section-eyebrow"><span>01</span> Live simulator</div>
         <h2 id="sim-heading">Try it live — drag the sliders</h2>
         <p className="sub">
           An instant estimate using the same deterministic engine as the full
@@ -354,6 +517,7 @@ export default function Home() {
       </section>
 
       <section className="panel reveal console-panel" id="audit" aria-labelledby="intake-heading">
+        <div className="section-eyebrow"><span>02</span> AI intake</div>
         <h2 id="intake-heading"><span className="step-num" aria-hidden="true">1</span>Describe it in plain English</h2>
         <p className="sub">
           Example: “We run a support chatbot on GPT-6.3 Astra, about 200k chats a
@@ -392,6 +556,7 @@ export default function Home() {
           </button>
           <span className="muted small">AI only extracts fields. All cost math is deterministic code.</span>
         </div>
+        {intakeBusy && <IntakeSkeleton />}
         {intakeMessage && (
           <div className={`notice ${intakeMessage.kind}`} role="status">
             {intakeMessage.text}
@@ -399,7 +564,8 @@ export default function Home() {
         )}
       </section>
 
-      <section className="panel reveal" aria-labelledby="form-heading">
+      <section className="panel reveal" id="workload" aria-labelledby="form-heading">
+        <div className="section-eyebrow"><span>03</span> Workbench</div>
         <h2 id="form-heading"><span className="step-num" aria-hidden="true">2</span>Check your workload lines</h2>
         <p className="sub">
           One line per job. Your entries are saved in this browser across reloads.
@@ -464,6 +630,17 @@ export default function Home() {
                       </option>
                     ))}
                   </select>
+                  <div className="model-chips" aria-label={`Selected model details: ${model.name}`}>
+                    <span className={`tier-badge tier-${model.tier}`}>Tier {model.tier}/4</span>
+                    <span className="model-chip">{model.provider}</span>
+                    <span className="model-chip">${model.inputPer1M} in / ${model.outputPer1M} out per 1M</span>
+                    <span className="model-chip">
+                      {model.cacheReadPer1M !== null ? `cache $${model.cacheReadPer1M}/1M` : "no published cache price"}
+                    </span>
+                    <span className="model-chip">
+                      {model.batchDiscount > 0 ? `batch −${Math.round(model.batchDiscount * 100)}%` : "no batch discount claimed"}
+                    </span>
+                  </div>
                 </div>
                 <div>
                   <label htmlFor={`${line.id}-task`}>Task type</label>
@@ -593,46 +770,53 @@ export default function Home() {
           >
             + Add workload line
           </button>
-          <button
-            className="btn"
-            type="button"
-            onClick={() => {
-              setShowResults(true);
-              setShareUrl(null);
-              const reduceMotion = window.matchMedia(
-                "(prefers-reduced-motion: reduce)",
-              ).matches;
-              requestAnimationFrame(() => {
-                document.getElementById("results")?.scrollIntoView({
-                  behavior: reduceMotion ? "auto" : "smooth",
-                  block: "start",
-                });
-              });
-            }}
-          >
+          <button className="btn" type="button" onClick={calculate}>
             Calculate my savings
           </button>
         </div>
       </section>
 
-      {showResults && report && (
+      {showResults && report && displayReport && (
         <section className="panel reveal" id="results" aria-labelledby="results-heading">
+          <div className="section-eyebrow"><span>04</span> Results</div>
           <h2 id="results-heading"><span className="step-num" aria-hidden="true">3</span>Your audit</h2>
+          <div className="scenario-bar" aria-label="Scenario explorer">
+            <span className="scenario-label">Scenario:</span>
+            <button type="button" className={`scenario-btn${scenarioQuality === null ? " active" : ""}`} aria-pressed={scenarioQuality === null} onClick={() => setScenarioQuality(null)}>
+              As entered
+            </button>
+            {QUALITY_LEVELS.map((q) => (
+              <button key={q} type="button" className={`scenario-btn${scenarioQuality === q ? " active" : ""}`} aria-pressed={scenarioQuality === q} onClick={() => setScenarioQuality(q)}>
+                {q === "frontier" ? "Frontier only" : q === "good-enough" ? "Good enough" : "Cheapest that works"}
+              </button>
+            ))}
+            <label className="scenario-toggle">
+              <input type="checkbox" checked={includeMeterline} onChange={(e) => setIncludeMeterline(e.target.checked)} />
+              Include Meterline −20% in headline
+            </label>
+          </div>
+          {scenarioQuality && (
+            <p className="scenario-note" role="status">
+              Showing a what-if scenario with quality set to “{QUALITY_LABELS[scenarioQuality]}” for every
+              line, recomputed instantly by the same engine. Your entered workload is unchanged —
+              switch back to “As entered” for your audit.
+            </p>
+          )}
           <div className="headline-grid">
             <div className="stat">
               <div className="k">Current spend</div>
-              <div className="v"><CountUpUSD value={report.currentMonthly} /><span className="small muted">/mo</span></div>
+              <div className="v"><CountUpUSD value={displayReport.currentMonthly} /><span className="small muted">/mo</span></div>
               <div className="d">At published list prices, before any lever below.</div>
             </div>
             <div className="stat">
               <div className="k">Optimized spend</div>
-              <div className="v good"><CountUpUSD value={report.optimizedMonthly} /><span className="small muted">/mo</span></div>
-              <div className="d">After routing, downgrade, caching and batch — in that order.</div>
+              <div className="v good"><CountUpUSD value={includeMeterline ? displayReport.meterlineMonthly : displayReport.optimizedMonthly} /><span className="small muted">/mo</span></div>
+              <div className="d">{includeMeterline ? "After all levers plus Meterline committed capacity (assumed 20% off list)." : "After routing, downgrade, caching and batch — in that order."}</div>
             </div>
             <div className="stat hero-stat">
               <div className="k">Potential saving</div>
-              <div className="v good"><CountUpUSD value={report.annualSavings} /><span className="small muted">/yr</span></div>
-              <div className="d">{formatUSD(report.monthlySavings)}/month. With Meterline committed capacity (assumed 20% off list): {formatUSD(report.meterlineMonthly)}/mo.</div>
+              <div className="v good"><CountUpUSD value={displayReport.annualSavings + (includeMeterline ? (displayReport.optimizedMonthly - displayReport.meterlineMonthly) * 12 : 0)} /><span className="small muted">/yr</span></div>
+              <div className="d">{formatUSD(displayReport.monthlySavings + (includeMeterline ? displayReport.optimizedMonthly - displayReport.meterlineMonthly : 0))}/month{includeMeterline ? " including Meterline." : `. With Meterline committed capacity (assumed 20% off list): ${formatUSD(displayReport.meterlineMonthly)}/mo.`}</div>
             </div>
           </div>
 
@@ -640,7 +824,7 @@ export default function Home() {
           <div className="lever-viz">
             <div className="lever-bars">
               {leverRows.map(([label, value]) => {
-                const pct = report.monthlySavings > 0 ? Math.round((value / report.monthlySavings) * 100) : 0;
+                const pct = displayReport.monthlySavings > 0 ? Math.round((value / displayReport.monthlySavings) * 100) : 0;
                 return (
                   <div className="lever" key={label}>
                     <div>{label}</div>
@@ -654,6 +838,7 @@ export default function Home() {
             </div>
             <LeverDonut rows={leverRows} />
           </div>
+          <WaterfallChart report={displayReport} />
           <p className="muted small">
             Levers are applied in order and never double-counted: caching is only
             claimed on the final model mix, and batch discount is not stacked on
@@ -664,7 +849,7 @@ export default function Home() {
             small model — validate on your own traffic.
           </p>
 
-          {report.lines.map((line) => (
+          {displayReport.lines.map((line) => (
             <div key={line.lineId}>
               <h3>
                 {line.label}: {line.currentModelName} {formatUSD(line.currentCost)}/mo →{" "}
@@ -733,6 +918,9 @@ export default function Home() {
             The public link shows models, volumes and savings — never your email
             or company. Email is only asked now, after your results.
           </p>
+          <div className="share-layout">
+            <ShareCardPreview report={report} />
+            <div>
           <div className="grid">
             <div>
               <label htmlFor="lead-email">Email</label>
@@ -775,6 +963,8 @@ export default function Home() {
               </select>
             </div>
           </div>
+            </div>
+          </div>
           <div className="row">
             <button className="btn" type="button" disabled={leadBusy} onClick={() => submitLead("report")}>
               {leadBusy ? "Saving…" : "Email me this report"}
@@ -802,7 +992,7 @@ export default function Home() {
               <button
                 className="btn secondary small"
                 type="button"
-                onClick={() => void navigator.clipboard?.writeText(shareUrl)}
+                onClick={() => { void navigator.clipboard?.writeText(shareUrl); pushToast("Report link copied."); }}
               >
                 Copy
               </button>
@@ -812,38 +1002,13 @@ export default function Home() {
       )}
 
       <section className="panel reveal" id="how">
+        <div className="section-eyebrow"><span>05</span> Method</div>
         <h2>How it works</h2>
         <p className="sub">
           The engine decides in a fixed order, so savings never double-count.
           Each step is measured against the previous one.
         </p>
         <EnginePipeline />
-        <div className="bento">
-          <div className="bento-card">
-            <div className="icon" aria-hidden="true">⇄</div>
-            <div className="order">Lever 01</div>
-            <h3>Route easy traffic</h3>
-            <p>Simple requests go to a small, cheap model. The hard ones keep the model they need.</p>
-          </div>
-          <div className="bento-card">
-            <div className="icon" aria-hidden="true">↓</div>
-            <div className="order">Lever 02</div>
-            <h3>Downgrade the rest</h3>
-            <p>What remains moves to the cheapest model that still meets your quality bar for the task.</p>
-          </div>
-          <div className="bento-card">
-            <div className="icon" aria-hidden="true">⚡</div>
-            <div className="order">Lever 03</div>
-            <h3>Cache the prefix</h3>
-            <p>Repeated system prompts are billed at the provider&apos;s cached-input price, not full price.</p>
-          </div>
-          <div className="bento-card">
-            <div className="icon" aria-hidden="true">◷</div>
-            <div className="order">Lever 04</div>
-            <h3>Batch what can wait</h3>
-            <p>Delay-tolerant jobs use batch or off-peak pricing instead of real-time rates.</p>
-          </div>
-        </div>
         <p className="muted" style={{ marginTop: 22 }}>
           TokenTrim checks four levers in a fixed order — route easy requests to a
           small model, downgrade what remains to the cheapest model that meets
@@ -856,6 +1021,7 @@ export default function Home() {
       </section>
 
       <section className="panel reveal" id="catalog" aria-labelledby="catalog-heading">
+        <div className="section-eyebrow"><span>06</span> Model catalog</div>
         <h2 id="catalog-heading">The price spread is the opportunity</h2>
         <p className="sub">
           Flagship vs smallest model in every provider group we track. When the
@@ -866,6 +1032,7 @@ export default function Home() {
       </section>
 
       <section className="panel faq reveal" id="faq">
+        <div className="section-eyebrow"><span>07</span> Questions</div>
         <h2>FAQ</h2>
         <div className="faq-grid">
           <details className="faq-item" open>
@@ -883,6 +1050,10 @@ export default function Home() {
           <details className="faq-item">
             <summary>What if I already optimise?</summary>
             <p>Tell us per workload line, and we measure savings against that baseline. If there is little left, we say so.</p>
+          </details>
+          <details className="faq-item">
+            <summary>Will a cheaper model hurt quality?</summary>
+            <p>It can. That is why every line has a quality requirement, recommendations respect a tier floor per task, and routing only sends the easiest share to a small model. Treat the audit as a shortlist to validate on your own prompts — run your eval set against the recommended model before switching production traffic.</p>
           </details>
           <details className="faq-item">
             <summary>What is Meterline?</summary>
@@ -929,6 +1100,15 @@ export default function Home() {
           </nav>
         </div>
       </footer>
+      <div className="grain" aria-hidden="true" />
+      <CursorRing />
+      <EstimateBar
+        report={report}
+        visible={formInView && !resultsInView}
+        onCalculate={calculate}
+      />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} actions={paletteActions} />
+      <Toasts toasts={toasts} />
     </main>
   );
 }
