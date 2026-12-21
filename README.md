@@ -8,7 +8,7 @@ or batch pricing — saves what, calculated deterministically from published
 list prices. It exists to generate qualified leads for Meterline, a
 (fictional, per the brief) seller of discounted committed-use LLM capacity.
 
-**Deployed URL:** _TODO before submission — add the live Vercel/Netlify URL here._
+**Deployed URL:** https://tokentrim-meterline-ten.vercel.app
 
 **Demo video:** _TODO before submission — add a 2–3 minute walkthrough link here._
 

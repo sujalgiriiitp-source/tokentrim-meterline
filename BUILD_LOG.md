@@ -28,8 +28,16 @@ IST (release date + 6 days). One entry per day for all six days
 - **Stuck on:** No GitHub login, deployment account, Supabase, Resend or LLM key configured yet, so intake email/backend are code-complete but not live. Customer conversations (3 real people) not started — these cannot be faked and need outreach tomorrow.
 - **Tomorrow:** Confirm assignment receipt date/deadline. Create public GitHub repo and push the repo. Deploy to Vercel, wire Supabase + Resend + LLM key, test intake live, take screenshots, start customer-conversation outreach.
 
+## Day 4 — 2026-12-22
+
+- **Hours worked:** _[Candidate: fill in your real hours at end of day.]_
+- **Shipped today:** Created the public GitHub repo (late 21 Dec, finishing after midnight), pushed the full codebase, uploaded the CI workflow and screenshots, and verified CI run #1 green (lint, type-check, tests, build). Deployed to Vercel (Hobby): https://tokentrim-meterline-ten.vercel.app — live and returning 200. Recorded the honest research-only Days 1–2 in this log.
+- **Learned:** The GitHub connector cannot push workflow files (403, missing workflows permission), so `.github/workflows/ci.yml` had to be uploaded through the GitHub web UI. Vercel also required authenticator verification twice during import/deploy.
+- **Stuck on:** Supabase, Resend and LLM API keys are not configured yet, so production intake/email/storage are not live. Customer conversations still need 3 real people. Demo video not recorded.
+- **Tomorrow:** Wire Supabase + Resend + LLM key into Vercel env vars, test intake and lead email live, run Lighthouse on the deployed URL, retake screenshots from production, record the demo video, and complete the customer conversations.
+
 <!--
-Days 4-6 (22-24 Dec): add one entry per day in the same format, on the day.
+Days 5-6 (23-24 Dec): add one entry per day in the same format, on the day.
 A day off still gets an entry with 0 hours and a one-line reason.
 Do not backfill or invent entries; git history is compared with this log.
 -->
