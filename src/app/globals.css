@@ -20,6 +20,7 @@
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
+html, body { overflow-x: clip; }
 
 body {
   margin: 0;
@@ -44,7 +45,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   border-radius: 6px;
 }
 
-.wrap { max-width: 1160px; margin: 0 auto; padding: 0 20px 84px; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 0 20px 36px; }
+#results { scroll-margin-top: 112px; }
 
 /* ---------- Topbar ---------- */
 .topbar {
@@ -489,7 +491,19 @@ input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-of
 @media (max-width: 760px) { .lever-viz { grid-template-columns: 1fr; } }
 .lever-pct { color: var(--accent); font-size: .85em; }
 .lever-donut-wrap { display: grid; justify-items: center; gap: 14px; }
-.lever-donut { width: 168px; height: 168px; }
+.lever-donut-chart { position: relative; width: 168px; height: 168px; }
+.lever-donut { width: 168px; height: 168px; display: block; }
+.lever-donut-center {
+  position: absolute; inset: 0; display: grid; place-content: center;
+  text-align: center; pointer-events: none; padding: 0 34px;
+}
+.lever-donut-total {
+  font-size: 1.28rem; font-weight: 870; letter-spacing: -0.02em; line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(92deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.lever-donut-label { color: var(--muted-2); font-size: 0.76rem; font-weight: 700; margin-top: 3px; }
 .lever-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; width: 100%; font-size: .9rem; }
 .lever-legend li { display: grid; grid-template-columns: 12px 1fr auto; gap: 9px; align-items: center; color: var(--muted); }
 .lever-legend strong { color: var(--text); font-variant-numeric: tabular-nums; }
@@ -575,7 +589,11 @@ input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-of
 }
 
 /* ---------- Phase 2b: console, form polish, tables, FAQ, footer ---------- */
-.topbar { background: rgba(7, 10, 18, 0.94); }
+.topbar {
+  background: rgba(6, 9, 16, 0.97);
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+}
 .stat .v, .lever .amt, .catalog-price, .sim-bar-amt, td.num { font-variant-numeric: tabular-nums; }
 
 /* Depth in lower sections */
@@ -656,9 +674,10 @@ input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-of
 .delta-badge.up { color: #fda4af; background: rgba(251,113,133,.1); border: 1px solid rgba(251,113,133,.45); }
 
 /* FAQ accordion */
-.faq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 20px; align-items: start; }
-@media (max-width: 760px) { .faq-grid { grid-template-columns: 1fr; } }
+.faq-grid { columns: 2; column-gap: 14px; margin-top: 20px; }
+@media (max-width: 760px) { .faq-grid { columns: 1; } }
 .faq-item {
+  break-inside: avoid; margin-bottom: 14px;
   border: 1px solid var(--border); border-radius: 16px; padding: 4px 20px;
   background: linear-gradient(170deg, rgba(255,255,255,.055), rgba(255,255,255,.018));
   transition: border-color .2s, box-shadow .2s;
@@ -693,3 +712,13 @@ input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-of
 .footer-col a { color: var(--muted); text-decoration: none; }
 .footer-col a:hover { color: var(--accent); }
 .footer-col span { color: var(--muted-2); }
+.footer-bottom {
+  grid-column: 1 / -1;
+  display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 10px 22px;
+  border-top: 1px solid var(--border); padding-top: 18px; margin-top: 4px;
+  color: var(--muted-2); font-size: 0.86rem;
+}
+.footer-bottom nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.footer-bottom a { color: var(--muted); text-decoration: none; }
+.footer-bottom a:hover { color: var(--accent); }

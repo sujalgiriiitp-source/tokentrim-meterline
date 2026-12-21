@@ -273,6 +273,7 @@ export function LeverDonut({
 
   return (
     <div className="lever-donut-wrap">
+      <div className="lever-donut-chart">
       <svg
         className="lever-donut"
         viewBox="0 0 140 140"
@@ -299,6 +300,11 @@ export function LeverDonut({
             />
           ))}
       </svg>
+        <div className="lever-donut-center" aria-hidden="true">
+          <span className="lever-donut-total">{formatUSD(total)}/mo</span>
+          <span className="lever-donut-label">total saving</span>
+        </div>
+      </div>
       <ul className="lever-legend">
         {segments.map((s) => (
           <li key={s.label}>

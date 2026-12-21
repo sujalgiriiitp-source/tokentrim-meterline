@@ -599,7 +599,15 @@ export default function Home() {
             onClick={() => {
               setShowResults(true);
               setShareUrl(null);
-              document.getElementById("results")?.scrollIntoView({ behavior: "smooth" });
+              const reduceMotion = window.matchMedia(
+                "(prefers-reduced-motion: reduce)",
+              ).matches;
+              requestAnimationFrame(() => {
+                document.getElementById("results")?.scrollIntoView({
+                  behavior: reduceMotion ? "auto" : "smooth",
+                  block: "start",
+                });
+              });
             }}
           >
             Calculate my savings
@@ -910,6 +918,15 @@ export default function Home() {
           <h3>Disclosure</h3>
           <span>Meterline is a fictional company in the Credex Web Development Intern Assignment (Round 1) brief.</span>
           <span>Re-verify prices before committing spend.</span>
+        </div>
+        <div className="footer-bottom">
+          <span>© 2026 Meterline (fictional company — Credex assignment)</span>
+          <nav aria-label="Footer">
+            <a href="#simulator">Simulator</a>
+            <a href="#audit">Run the audit</a>
+            <a href="#catalog">Model prices</a>
+            <a href="#faq">FAQ</a>
+          </nav>
         </div>
       </footer>
     </main>
