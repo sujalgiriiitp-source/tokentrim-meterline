@@ -4,6 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import { analyzeWorkload, formatUSD, EASY_SHARE } from "@/lib/engine";
 import { MODELS, MODEL_BY_ID, PROVIDERS, modelsForProvider, type ProviderGroup } from "@/lib/models";
 import {
+  CatalogVisual,
+  CountUpUSD,
+  EnginePipeline,
+  LeverDonut,
+  SavingsSimulator,
+} from "./components/visuals";
+import {
   QUALITY_LABELS,
   QUALITY_LEVELS,
   TASK_LABELS,
@@ -207,6 +214,44 @@ export default function Home() {
     }
   }
 
+  // Scroll-reveal: fade/slide panels in as they enter the viewport.
+  useEffect(() => {
+    const els = document.querySelectorAll<HTMLElement>(".reveal:not(.in)");
+    if (
+      typeof IntersectionObserver === "undefined" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      els.forEach((el) => el.classList.add("in"));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("in");
+            io.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -6% 0px" },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [showResults]);
+
+  // Pointer-tracking glow on buttons (CSS vars consumed in globals.css).
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>(".btn");
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      btn.style.setProperty("--mx", `${((e.clientX - rect.left) / rect.width) * 100}%`);
+      btn.style.setProperty("--my", `${((e.clientY - rect.top) / rect.height) * 100}%`);
+    };
+    document.addEventListener("pointermove", onMove, { passive: true });
+    return () => document.removeEventListener("pointermove", onMove);
+  }, []);
+
   const leverRows = report
     ? ([
         ["Routing easy traffic", report.leverSavings.routing],
@@ -299,15 +344,42 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="panel" id="audit" aria-labelledby="intake-heading">
+      <section className="panel sim-panel reveal" id="simulator" aria-labelledby="sim-heading">
+        <h2 id="sim-heading">Try it live — drag the sliders</h2>
+        <p className="sub">
+          An instant estimate using the same deterministic engine as the full
+          audit. Move a slider and watch current vs optimized spend update.
+        </p>
+        <SavingsSimulator />
+      </section>
+
+      <section className="panel reveal console-panel" id="audit" aria-labelledby="intake-heading">
         <h2 id="intake-heading"><span className="step-num" aria-hidden="true">1</span>Describe it in plain English</h2>
         <p className="sub">
           Example: “We run a support chatbot on GPT-6.3 Astra, about 200k chats a
           month, roughly 2,500 tokens in and 600 out, half the prompt is the same
           system prompt. Plus a nightly summarisation job on Sonnet that can wait.”
         </p>
+        <div className="console-bar" aria-hidden="true">
+          <span className="console-dot red" /><span className="console-dot amber" /><span className="console-dot green" />
+          <span className="console-title">ai-intake — describe your workload</span>
+          <span className={`console-status${intakeBusy ? " busy" : ""}`}>{intakeBusy ? "extracting fields…" : "ready"}</span>
+        </div>
+        <div className="chip-row" aria-label="Example descriptions">
+          {[
+            ["Support chatbot", "We run a support chatbot on GPT-6.3 Astra, about 200k chats a month, roughly 2,500 tokens in and 600 out, half the prompt is the same system prompt."],
+            ["Nightly summarisation", "A nightly ticket summarisation job on Claude Sonnet 5.5, 60k tickets a month, about 4,000 tokens in and 400 out. It can wait until morning."],
+            ["RAG assistant", "Our docs Q&A assistant uses Gemini Carbon, 80k questions a month, around 6,000 input tokens with retrieved chunks and 500 output tokens. Most of the prompt repeats."],
+            ["Code generation", "We generate code with Claude Fable 5.2 for about 30k requests a month, roughly 8,000 tokens in and 1,200 out. Quality matters a lot."],
+          ].map(([label, text]) => (
+            <button key={label} type="button" className="chip" onClick={() => setDescription(text)}>
+              {label}
+            </button>
+          ))}
+        </div>
         <label htmlFor="description">Your workload</label>
         <textarea
+          className="console-input"
           id="description"
           value={description}
           maxLength={2000}
@@ -327,7 +399,7 @@ export default function Home() {
         )}
       </section>
 
-      <section className="panel" aria-labelledby="form-heading">
+      <section className="panel reveal" aria-labelledby="form-heading">
         <h2 id="form-heading"><span className="step-num" aria-hidden="true">2</span>Check your workload lines</h2>
         <p className="sub">
           One line per job. Your entries are saved in this browser across reloads.
@@ -339,10 +411,14 @@ export default function Home() {
           return (
             <div className="line-card" key={line.id}>
               <div className="line-head">
-                <h3>Workload {index + 1}</h3>
+                <h3>Workload {index + 1}
+                  <span className="line-cost" title="Estimated current monthly cost at list prices, updates live">
+                    {(() => { try { return `${formatUSD(analyzeWorkload([line]).currentMonthly)}/mo now`; } catch { return ""; } })()}
+                  </span>
+                </h3>
                 {lines.length > 1 && (
                   <button
-                    className="btn secondary small"
+                    className="btn secondary small danger-btn"
                     type="button"
                     onClick={() => setLines(lines.filter((l) => l.id !== line.id))}
                   >
@@ -401,9 +477,10 @@ export default function Home() {
                     ))}
                   </select>
                 </div>
-                <div>
+                <div className="wide">
                   <label htmlFor={`${line.id}-quality`}>Quality requirement</label>
                   <select
+                    className="quality-select"
                     id={`${line.id}-quality`}
                     value={line.quality}
                     onChange={(e) => updateLine(line.id, { quality: e.target.value as QualityLevel })}
@@ -423,6 +500,7 @@ export default function Home() {
                     value={line.requestsPerMonth}
                     onChange={(e) => updateLine(line.id, { requestsPerMonth: Math.max(0, Number(e.target.value) || 0) })}
                   />
+                  <div className="field-hint">{line.requestsPerMonth.toLocaleString("en-US")} requests/month</div>
                 </div>
                 <div>
                   <label htmlFor={`${line.id}-input`}>
@@ -460,6 +538,13 @@ export default function Home() {
                       })
                     }
                   />
+                  <input
+                    type="range" min={0} max={100} step={5} className="share-slider"
+                    aria-label={`Repeated prefix share slider for workload ${index + 1}`}
+                    aria-valuetext={`${Math.round(line.cacheableShare * 100)} percent repeated prefix`}
+                    value={Math.round(line.cacheableShare * 100)}
+                    onChange={(e) => updateLine(line.id, { cacheableShare: Number(e.target.value) / 100 })}
+                  />
                 </div>
                 <div>
                   <label htmlFor={`${line.id}-batch`}>
@@ -474,6 +559,13 @@ export default function Home() {
                         batchableShare: Math.min(1, Math.max(0, (Number(e.target.value) || 0) / 100)),
                       })
                     }
+                  />
+                  <input
+                    type="range" min={0} max={100} step={5} className="share-slider"
+                    aria-label={`Batchable share slider for workload ${index + 1}`}
+                    aria-valuetext={`${Math.round(line.batchableShare * 100)} percent can wait for batch`}
+                    value={Math.round(line.batchableShare * 100)}
+                    onChange={(e) => updateLine(line.id, { batchableShare: Number(e.target.value) / 100 })}
                   />
                 </div>
                 <div>
@@ -516,36 +608,44 @@ export default function Home() {
       </section>
 
       {showResults && report && (
-        <section className="panel" id="results" aria-labelledby="results-heading">
+        <section className="panel reveal" id="results" aria-labelledby="results-heading">
           <h2 id="results-heading"><span className="step-num" aria-hidden="true">3</span>Your audit</h2>
           <div className="headline-grid">
             <div className="stat">
               <div className="k">Current spend</div>
-              <div className="v">{formatUSD(report.currentMonthly)}<span className="small muted">/mo</span></div>
+              <div className="v"><CountUpUSD value={report.currentMonthly} /><span className="small muted">/mo</span></div>
               <div className="d">At published list prices, before any lever below.</div>
             </div>
             <div className="stat">
               <div className="k">Optimized spend</div>
-              <div className="v good">{formatUSD(report.optimizedMonthly)}<span className="small muted">/mo</span></div>
+              <div className="v good"><CountUpUSD value={report.optimizedMonthly} /><span className="small muted">/mo</span></div>
               <div className="d">After routing, downgrade, caching and batch — in that order.</div>
             </div>
             <div className="stat hero-stat">
               <div className="k">Potential saving</div>
-              <div className="v good">{formatUSD(report.annualSavings)}<span className="small muted">/yr</span></div>
+              <div className="v good"><CountUpUSD value={report.annualSavings} /><span className="small muted">/yr</span></div>
               <div className="d">{formatUSD(report.monthlySavings)}/month. With Meterline committed capacity (assumed 20% off list): {formatUSD(report.meterlineMonthly)}/mo.</div>
             </div>
           </div>
 
           <h3>Where the saving comes from</h3>
-          {leverRows.map(([label, value]) => (
-            <div className="lever" key={label}>
-              <div>{label}</div>
-              <div className="bar" role="img" aria-label={`${label} saves ${formatUSD(value)} per month`}>
-                <div style={{ width: `${Math.round((value / maxLever) * 100)}%` }} />
-              </div>
-              <div className="amt">{formatUSD(value)}/mo</div>
+          <div className="lever-viz">
+            <div className="lever-bars">
+              {leverRows.map(([label, value]) => {
+                const pct = report.monthlySavings > 0 ? Math.round((value / report.monthlySavings) * 100) : 0;
+                return (
+                  <div className="lever" key={label}>
+                    <div>{label}</div>
+                    <div className="bar" role="img" aria-label={`${label} saves ${formatUSD(value)} per month, ${pct}% of total saving`}>
+                      <div style={{ width: `${value > 0 ? Math.max(2.5, Math.round((value / maxLever) * 100)) : 0}%` }} />
+                    </div>
+                    <div className="amt">{formatUSD(value)}/mo <span className="lever-pct">{pct}%</span></div>
+                  </div>
+                );
+              })}
             </div>
-          ))}
+            <LeverDonut rows={leverRows} />
+          </div>
           <p className="muted small">
             Levers are applied in order and never double-counted: caching is only
             claimed on the final model mix, and batch discount is not stacked on
@@ -574,11 +674,21 @@ export default function Home() {
                     </tr>
                   </thead>
                   <tbody>
-                    {line.topOptions.map((option) => (
-                      <tr key={option.modelId}>
-                        <td>{option.modelName}<div className="muted small">{option.provider}</div></td>
-                        <td>{option.tier}/4</td>
-                        <td className="num">{formatUSD(option.monthlyCost)}</td>
+                    {line.topOptions.map((option, optionIndex) => (
+                      <tr key={option.modelId} className={optionIndex === 0 ? "winner-row" : undefined}>
+                        <td>{option.modelName}
+                          {optionIndex === 0 && <span className="winner-badge">cheapest fit</span>}
+                          <div className="muted small">{option.provider}</div></td>
+                        <td><span className={`tier-badge tier-${option.tier}`}>Tier {option.tier}/4</span></td>
+                        <td className="num">{formatUSD(option.monthlyCost)}
+                          {line.currentCost > 0 && (
+                            <span className={`delta-badge${option.monthlyCost < line.currentCost ? " down" : " up"}`}>
+                              {option.monthlyCost < line.currentCost
+                                ? `−${Math.round((1 - option.monthlyCost / line.currentCost) * 100)}%`
+                                : `+${Math.round((option.monthlyCost / line.currentCost - 1) * 100)}%`}
+                            </span>
+                          )}
+                        </td>
                         <td className="muted">{option.tradeoff}</td>
                       </tr>
                     ))}
@@ -693,8 +803,13 @@ export default function Home() {
         </section>
       )}
 
-      <section className="panel" id="how">
+      <section className="panel reveal" id="how">
         <h2>How it works</h2>
+        <p className="sub">
+          The engine decides in a fixed order, so savings never double-count.
+          Each step is measured against the previous one.
+        </p>
+        <EnginePipeline />
         <div className="bento">
           <div className="bento-card">
             <div className="icon" aria-hidden="true">⇄</div>
@@ -732,24 +847,70 @@ export default function Home() {
         </p>
       </section>
 
-      <section className="panel faq" id="faq">
-        <h2>FAQ</h2>
-        <h3>How accurate are these numbers?</h3>
-        <p>They are list-price estimates from your volumes, not a bill prediction. Token counts vary by tokenizer, and quality must be validated on your prompts before switching.</p>
-        <h3>What data do you store?</h3>
-        <p>Only what you submit: workload lines for a shareable report, and your email/company if you ask us to save it. The public link strips email and company.</p>
-        <h3>Does the AI decide my savings?</h3>
-        <p>No. AI only turns your description into form fields. Every calculation is deterministic code you can audit in the repository.</p>
-        <h3>What if I already optimise?</h3>
-        <p>Tell us per workload line, and we measure savings against that baseline. If there is little left, we say so.</p>
-        <h3>What is Meterline?</h3>
-        <p>A fictional company in this assignment brief, selling discounted committed-use LLM capacity with a routing gateway. TokenTrim is the free audit tool that finds teams who would benefit.</p>
+      <section className="panel reveal" id="catalog" aria-labelledby="catalog-heading">
+        <h2 id="catalog-heading">The price spread is the opportunity</h2>
+        <p className="sub">
+          Flagship vs smallest model in every provider group we track. When the
+          small model is 10–80× cheaper per token, sending it the easy traffic
+          is where the money is.
+        </p>
+        <CatalogVisual />
       </section>
 
-      <footer>
-        TokenTrim by Meterline — built for the Credex Web Development Intern
-        Assignment (Round 1). Prices checked 21 Dec 2026; re-verify before
-        committing spend.
+      <section className="panel faq reveal" id="faq">
+        <h2>FAQ</h2>
+        <div className="faq-grid">
+          <details className="faq-item" open>
+            <summary>How accurate are these numbers?</summary>
+            <p>They are list-price estimates from your volumes, not a bill prediction. Token counts vary by tokenizer, and quality must be validated on your prompts before switching.</p>
+          </details>
+          <details className="faq-item">
+            <summary>What data do you store?</summary>
+            <p>Only what you submit: workload lines for a shareable report, and your email/company if you ask us to save it. The public link strips email and company.</p>
+          </details>
+          <details className="faq-item">
+            <summary>Does the AI decide my savings?</summary>
+            <p>No. AI only turns your description into form fields. Every calculation is deterministic code you can audit in the repository.</p>
+          </details>
+          <details className="faq-item">
+            <summary>What if I already optimise?</summary>
+            <p>Tell us per workload line, and we measure savings against that baseline. If there is little left, we say so.</p>
+          </details>
+          <details className="faq-item">
+            <summary>What is Meterline?</summary>
+            <p>A fictional company in this assignment brief, selling discounted committed-use LLM capacity with a routing gateway. TokenTrim is the free audit tool that finds teams who would benefit.</p>
+          </details>
+        </div>
+      </section>
+
+      <footer className="site-footer">
+        <div className="footer-brand">
+          <div className="brand">
+            <span className="mark" aria-hidden="true">T</span>
+            <span>Token<span className="grad">Trim</span></span>
+            <span className="by">by Meterline</span>
+          </div>
+          <p>Free LLM cost audit: routing, model downgrades, prompt caching and batch pricing from published list prices.</p>
+        </div>
+        <nav className="footer-col" aria-label="Product">
+          <h3>Product</h3>
+          <a href="#simulator">Live simulator</a>
+          <a href="#audit">Run the audit</a>
+          <a href="#how">How it works</a>
+          <a href="#catalog">Model prices</a>
+        </nav>
+        <div className="footer-col">
+          <h3>Method</h3>
+          <span>Deterministic engine, no LLM math</span>
+          <span>Prices checked 21 Dec 2026</span>
+          <span>Meterline modelled at 20% off list</span>
+          <span>No login; email after results</span>
+        </div>
+        <div className="footer-col">
+          <h3>Disclosure</h3>
+          <span>Meterline is a fictional company in the Credex Web Development Intern Assignment (Round 1) brief.</span>
+          <span>Re-verify prices before committing spend.</span>
+        </div>
       </footer>
     </main>
   );
