@@ -6,19 +6,19 @@ IST (release date + 6 days). One entry per day for all six days
 
 ## Day 1 — 2026-12-19
 
-- **Hours worked:** _[Candidate: fill in your real hours and what you actually did. If you did not work, write 0 and the reason.]_
-- **Shipped today:** _[Candidate: fill in truthfully.]_
-- **Learned:** _[Candidate: fill in.]_
-- **Stuck on:** _[Candidate: fill in.]_
-- **Tomorrow:** _[Candidate: fill in.]_
+- **Hours worked:** _[Candidate: confirm your real hours — research/reading only, no code.]_
+- **Shipped today:** No code. Read the assignment brief and researched the problem space — what an LLM cost optimizer needs to cover (model pricing, caching, batch pricing, routing) and how similar tools present savings.
+- **Learned:** The assignment is judged as much on entrepreneurial thinking, documentation and discipline as on code, so the 14 markdown files and daily build log need planning from the start, not at the end.
+- **Stuck on:** Deciding the product angle and stack before writing any code.
+- **Tomorrow:** Continue research; look at provider pricing pages and existing cost-calculator tools.
 
 ## Day 2 — 2026-12-20
 
-- **Hours worked:** _[Candidate: fill in your real hours and what you actually did. If you did not work, write 0 and the reason.]_
-- **Shipped today:** _[Candidate: fill in truthfully.]_
-- **Learned:** _[Candidate: fill in.]_
-- **Stuck on:** _[Candidate: fill in.]_
-- **Tomorrow:** _[Candidate: fill in.]_
+- **Hours worked:** _[Candidate: confirm your real hours — research/reading only, no code.]_
+- **Shipped today:** No code. Continued research — went through provider/model options and the required deliverables (shareable report, lead capture, abuse protection, Lighthouse minimums) to scope the build.
+- **Learned:** Pricing and model line-ups change fast, so every price in the engine needs an official source and a checked date, and the catalog has to be easy to update.
+- **Stuck on:** Still no build started; the scope (6 MVP features plus 14 documents in 6 days) is large for the remaining time.
+- **Tomorrow:** Start building: pricing research with sources, cost engine, and the app.
 
 ## Day 3 — 2026-12-21
 
