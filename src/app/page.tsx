@@ -1,0 +1,668 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { analyzeWorkload, formatUSD, EASY_SHARE } from "@/lib/engine";
+import { MODELS, MODEL_BY_ID, PROVIDERS, modelsForProvider, type ProviderGroup } from "@/lib/models";
+import {
+  QUALITY_LABELS,
+  QUALITY_LEVELS,
+  TASK_LABELS,
+  TASK_TYPES,
+  type QualityLevel,
+  type TaskType,
+  type WorkloadLine,
+} from "@/lib/schema";
+
+const STORAGE_KEY = "tokentrim-workload-v1";
+
+function newLine(partial: Partial<WorkloadLine> = {}): WorkloadLine {
+  return {
+    id: `line-${Math.random().toString(36).slice(2, 9)}`,
+    label: "Chat assistant",
+    modelId: "gpt-6.3-astra",
+    requestsPerMonth: 200_000,
+    avgInputTokens: 2_500,
+    avgOutputTokens: 600,
+    taskType: "chat",
+    quality: "good-enough",
+    cacheableShare: 0.5,
+    batchableShare: 0,
+    alreadyUsingCacheBatch: false,
+    inferredFields: [],
+    ...partial,
+  };
+}
+
+const EXAMPLE: WorkloadLine[] = [
+  newLine({ id: "example-chat", label: "Support chat assistant" }),
+  newLine({
+    id: "example-nightly",
+    label: "Nightly ticket summarisation",
+    modelId: "claude-sonnet-5-5",
+    requestsPerMonth: 60_000,
+    avgInputTokens: 4_000,
+    avgOutputTokens: 400,
+    taskType: "summarisation",
+    cacheableShare: 0.2,
+    batchableShare: 1,
+  }),
+];
+
+function Inferred({ line, field }: { line: WorkloadLine; field: string }) {
+  return line.inferredFields?.includes(field) ? (
+    <span className="badge" title="Estimated by AI intake — please check">
+      inferred
+    </span>
+  ) : null;
+}
+
+export default function Home() {
+  const [lines, setLines] = useState<WorkloadLine[]>(EXAMPLE);
+  const [loaded, setLoaded] = useState(false);
+  const [description, setDescription] = useState("");
+  const [intakeBusy, setIntakeBusy] = useState(false);
+  const [intakeMessage, setIntakeMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
+  const [showResults, setShowResults] = useState(false);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [lead, setLead] = useState({ email: "", company: "", role: "", spendBand: "unknown" });
+  const [leadMessage, setLeadMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
+  const [leadBusy, setLeadBusy] = useState(false);
+
+  // Restore form state across reloads. localStorage only exists client-side,
+  // so this one-time hydration setState in an effect is intentional.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { lines?: WorkloadLine[]; description?: string };
+        if (Array.isArray(parsed.lines) && parsed.lines.length > 0) {
+          setLines(parsed.lines.filter((l) => MODEL_BY_ID.has(l.modelId)));
+        }
+        if (typeof parsed.description === "string") setDescription(parsed.description);
+      }
+    } catch {
+      // Corrupt storage should never block the tool.
+    }
+    setLoaded(true);
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ lines, description }));
+    } catch {
+      // Storage full/blocked: the tool still works for this session.
+    }
+  }, [lines, description, loaded]);
+
+  const report = useMemo(() => {
+    try {
+      return analyzeWorkload(lines);
+    } catch {
+      return null;
+    }
+  }, [lines]);
+
+  const updateLine = (id: string, patch: Partial<WorkloadLine>) =>
+    setLines((prev) =>
+      prev.map((l) =>
+        l.id === id
+          ? {
+              ...l,
+              ...patch,
+              inferredFields: (l.inferredFields ?? []).filter(
+                (f) => !(f in patch),
+              ),
+            }
+          : l,
+      ),
+    );
+
+  async function runIntake() {
+    setIntakeBusy(true);
+    setIntakeMessage(null);
+    try {
+      const res = await fetch("/api/intake", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: description }),
+      });
+      const data = (await res.json()) as { lines?: WorkloadLine[]; error?: string };
+      if (!res.ok || !data.lines) {
+        setIntakeMessage({
+          kind: "error",
+          text: data.error ?? "AI intake failed. Please use the manual form below.",
+        });
+        return;
+      }
+      setLines(data.lines);
+      setShareUrl(null);
+      setIntakeMessage({
+        kind: "ok",
+        text: "Filled in below. Fields marked “inferred” were estimated — check them, edit anything, then calculate.",
+      });
+    } catch {
+      setIntakeMessage({
+        kind: "error",
+        text: "AI intake is unreachable right now. The manual form below works fully without it.",
+      });
+    } finally {
+      setIntakeBusy(false);
+    }
+  }
+
+  async function createShareLink(): Promise<string | null> {
+    setShareBusy(true);
+    try {
+      const res = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lines }),
+      });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !data.url) return null;
+      const absolute = `${window.location.origin}${data.url}`;
+      setShareUrl(absolute);
+      return absolute;
+    } catch {
+      return null;
+    } finally {
+      setShareBusy(false);
+    }
+  }
+
+  async function submitLead(intent: "report" | "call" | "price-alerts") {
+    setLeadBusy(true);
+    setLeadMessage(null);
+    try {
+      const url = shareUrl ?? (await createShareLink());
+      const reportId = url ? url.split("/r/")[1] : undefined;
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...lead, reportId, intent }),
+      });
+      const data = (await res.json()) as { ok?: boolean; emailSent?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setLeadMessage({ kind: "error", text: data.error ?? "Something went wrong. Please try again." });
+        return;
+      }
+      setLeadMessage({
+        kind: "ok",
+        text: data.emailSent
+          ? "Saved — your report link is on its way to your inbox."
+          : "Saved. Email sending is not configured on this deployment yet, so keep your share link below.",
+      });
+    } catch {
+      setLeadMessage({ kind: "error", text: "Could not save right now. Please try again." });
+    } finally {
+      setLeadBusy(false);
+    }
+  }
+
+  const leverRows = report
+    ? ([
+        ["Routing easy traffic", report.leverSavings.routing],
+        ["Model downgrade", report.leverSavings.downgrade],
+        ["Prompt caching", report.leverSavings.caching],
+        ["Batch / off-peak", report.leverSavings.batch],
+      ] as const)
+    : [];
+  const maxLever = Math.max(1, ...leverRows.map(([, v]) => v));
+
+  return (
+    <main className="wrap">
+      <div className="topbar">
+        <div className="brand">Token<span>Trim</span> <span className="muted" style={{ fontWeight: 400 }}>by Meterline</span></div>
+        <nav aria-label="Page">
+          <a href="#audit">Audit</a>
+          <a href="#how">How it works</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+      </div>
+
+      <section className="hero">
+        <h1>Find the waste in your LLM bill</h1>
+        <p className="lede">
+          Describe your workload and see, in one minute, what routing, a smaller
+          model, prompt caching and batch pricing would save — calculated from
+          published list prices, not vibes.
+        </p>
+        <p className="trust">
+          <strong>No login.</strong> Results first, email only if you want the
+          report saved. Prices checked against official provider pages on 21 Dec 2026.
+        </p>
+      </section>
+
+      <section className="panel" id="audit" aria-labelledby="intake-heading">
+        <h2 id="intake-heading">1. Describe it in plain English</h2>
+        <p className="sub">
+          Example: “We run a support chatbot on GPT-6.3 Astra, about 200k chats a
+          month, roughly 2,500 tokens in and 600 out, half the prompt is the same
+          system prompt. Plus a nightly summarisation job on Sonnet that can wait.”
+        </p>
+        <label htmlFor="description">Your workload</label>
+        <textarea
+          id="description"
+          value={description}
+          maxLength={2000}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Which model, how many requests, how big are prompts and replies, what is the task?"
+        />
+        <div className="row">
+          <button className="btn" type="button" onClick={runIntake} disabled={intakeBusy}>
+            {intakeBusy ? "Reading…" : "Fill the form for me"}
+          </button>
+          <span className="muted small">AI only extracts fields. All cost math is deterministic code.</span>
+        </div>
+        {intakeMessage && (
+          <div className={`notice ${intakeMessage.kind}`} role="status">
+            {intakeMessage.text}
+          </div>
+        )}
+      </section>
+
+      <section className="panel" aria-labelledby="form-heading">
+        <h2 id="form-heading">2. Check your workload lines</h2>
+        <p className="sub">
+          One line per job. Your entries are saved in this browser across reloads.
+          The example below is pre-filled so you can see the shape — replace it with yours.
+        </p>
+
+        {lines.map((line, index) => {
+          const model = MODEL_BY_ID.get(line.modelId) ?? MODELS[0];
+          return (
+            <div className="line-card" key={line.id}>
+              <div className="line-head">
+                <h3>Workload {index + 1}</h3>
+                {lines.length > 1 && (
+                  <button
+                    className="btn secondary small"
+                    type="button"
+                    onClick={() => setLines(lines.filter((l) => l.id !== line.id))}
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+              <div className="grid">
+                <div>
+                  <label htmlFor={`${line.id}-label`}>Name</label>
+                  <input
+                    id={`${line.id}-label`}
+                    value={line.label}
+                    maxLength={80}
+                    onChange={(e) => updateLine(line.id, { label: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label htmlFor={`${line.id}-provider`}>Current provider</label>
+                  <select
+                    id={`${line.id}-provider`}
+                    value={model.provider}
+                    onChange={(e) => {
+                      const first = modelsForProvider(e.target.value as ProviderGroup)[0];
+                      updateLine(line.id, { modelId: first.id });
+                    }}
+                  >
+                    {PROVIDERS.map((p) => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor={`${line.id}-model`}>Current model</label>
+                  <select
+                    id={`${line.id}-model`}
+                    value={line.modelId}
+                    onChange={(e) => updateLine(line.id, { modelId: e.target.value })}
+                  >
+                    {modelsForProvider(model.provider).map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name} — ${m.inputPer1M}/${m.outputPer1M} per 1M
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor={`${line.id}-task`}>Task type</label>
+                  <select
+                    id={`${line.id}-task`}
+                    value={line.taskType}
+                    onChange={(e) => updateLine(line.id, { taskType: e.target.value as TaskType })}
+                  >
+                    {TASK_TYPES.map((t) => (
+                      <option key={t} value={t}>{TASK_LABELS[t]}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor={`${line.id}-quality`}>Quality requirement</label>
+                  <select
+                    id={`${line.id}-quality`}
+                    value={line.quality}
+                    onChange={(e) => updateLine(line.id, { quality: e.target.value as QualityLevel })}
+                  >
+                    {QUALITY_LEVELS.map((q) => (
+                      <option key={q} value={q}>{QUALITY_LABELS[q]}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor={`${line.id}-requests`}>
+                    Requests / month <Inferred line={line} field="requestsPerMonth" />
+                  </label>
+                  <input
+                    id={`${line.id}-requests`}
+                    type="number" min={0} step={1000}
+                    value={line.requestsPerMonth}
+                    onChange={(e) => updateLine(line.id, { requestsPerMonth: Math.max(0, Number(e.target.value) || 0) })}
+                  />
+                </div>
+                <div>
+                  <label htmlFor={`${line.id}-input`}>
+                    Avg input tokens / request <Inferred line={line} field="avgInputTokens" />
+                  </label>
+                  <input
+                    id={`${line.id}-input`}
+                    type="number" min={0} step={100}
+                    value={line.avgInputTokens}
+                    onChange={(e) => updateLine(line.id, { avgInputTokens: Math.max(0, Number(e.target.value) || 0) })}
+                  />
+                </div>
+                <div>
+                  <label htmlFor={`${line.id}-output`}>
+                    Avg output tokens / request <Inferred line={line} field="avgOutputTokens" />
+                  </label>
+                  <input
+                    id={`${line.id}-output`}
+                    type="number" min={0} step={50}
+                    value={line.avgOutputTokens}
+                    onChange={(e) => updateLine(line.id, { avgOutputTokens: Math.max(0, Number(e.target.value) || 0) })}
+                  />
+                </div>
+                <div>
+                  <label htmlFor={`${line.id}-cache`}>
+                    Repeated prefix share % <Inferred line={line} field="cacheableShare" />
+                  </label>
+                  <input
+                    id={`${line.id}-cache`}
+                    type="number" min={0} max={100} step={5}
+                    value={Math.round(line.cacheableShare * 100)}
+                    onChange={(e) =>
+                      updateLine(line.id, {
+                        cacheableShare: Math.min(1, Math.max(0, (Number(e.target.value) || 0) / 100)),
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label htmlFor={`${line.id}-batch`}>
+                    Can wait 24h (batch) % <Inferred line={line} field="batchableShare" />
+                  </label>
+                  <input
+                    id={`${line.id}-batch`}
+                    type="number" min={0} max={100} step={5}
+                    value={Math.round(line.batchableShare * 100)}
+                    onChange={(e) =>
+                      updateLine(line.id, {
+                        batchableShare: Math.min(1, Math.max(0, (Number(e.target.value) || 0) / 100)),
+                      })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="checkbox" htmlFor={`${line.id}-already`}>
+                    <input
+                      id={`${line.id}-already`}
+                      type="checkbox"
+                      checked={line.alreadyUsingCacheBatch ?? false}
+                      onChange={(e) => updateLine(line.id, { alreadyUsingCacheBatch: e.target.checked })}
+                    />
+                    We already use prompt caching + batch on this model
+                  </label>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+
+        <div className="row">
+          <button
+            className="btn secondary"
+            type="button"
+            onClick={() => setLines([...lines, newLine({ label: `Workload ${lines.length + 1}` })])}
+            disabled={lines.length >= 10}
+          >
+            + Add workload line
+          </button>
+          <button
+            className="btn"
+            type="button"
+            onClick={() => {
+              setShowResults(true);
+              setShareUrl(null);
+              document.getElementById("results")?.scrollIntoView({ behavior: "smooth" });
+            }}
+          >
+            Calculate my savings
+          </button>
+        </div>
+      </section>
+
+      {showResults && report && (
+        <section className="panel" id="results" aria-labelledby="results-heading">
+          <h2 id="results-heading">3. Your audit</h2>
+          <div className="headline-grid">
+            <div className="stat">
+              <div className="k">Current spend</div>
+              <div className="v">{formatUSD(report.currentMonthly)}<span className="small muted">/mo</span></div>
+              <div className="d">At published list prices, before any lever below.</div>
+            </div>
+            <div className="stat">
+              <div className="k">Optimized spend</div>
+              <div className="v good">{formatUSD(report.optimizedMonthly)}<span className="small muted">/mo</span></div>
+              <div className="d">After routing, downgrade, caching and batch — in that order.</div>
+            </div>
+            <div className="stat">
+              <div className="k">Potential saving</div>
+              <div className="v good">{formatUSD(report.annualSavings)}<span className="small muted">/yr</span></div>
+              <div className="d">{formatUSD(report.monthlySavings)}/month. With Meterline committed capacity (assumed 20% off list): {formatUSD(report.meterlineMonthly)}/mo.</div>
+            </div>
+          </div>
+
+          <h3>Where the saving comes from</h3>
+          {leverRows.map(([label, value]) => (
+            <div className="lever" key={label}>
+              <div>{label}</div>
+              <div className="bar" role="img" aria-label={`${label} saves ${formatUSD(value)} per month`}>
+                <div style={{ width: `${Math.round((value / maxLever) * 100)}%` }} />
+              </div>
+              <div className="amt">{formatUSD(value)}/mo</div>
+            </div>
+          ))}
+          <p className="muted small">
+            Levers are applied in order and never double-counted: caching is only
+            claimed on the final model mix, and batch discount is not stacked on
+            already-cached tokens. Routing assumes the easiest{" "}
+            {Math.round(EASY_SHARE.classification * 100)}% of classification,{" "}
+            {Math.round(EASY_SHARE.chat * 100)}% of chat and{" "}
+            {Math.round(EASY_SHARE.agentic * 100)}% of agentic requests can go to a
+            small model — validate on your own traffic.
+          </p>
+
+          {report.lines.map((line) => (
+            <div key={line.lineId}>
+              <h3>
+                {line.label}: {line.currentModelName} {formatUSD(line.currentCost)}/mo →{" "}
+                {formatUSD(line.optimizedCost)}/mo
+              </h3>
+              <p className="muted">{line.recommendation}</p>
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Top model options (single-model, with cache + batch)</th>
+                      <th scope="col">Tier</th>
+                      <th scope="col" className="num">Est. / month</th>
+                      <th scope="col">Trade-off</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {line.topOptions.map((option) => (
+                      <tr key={option.modelId}>
+                        <td>{option.modelName}<div className="muted small">{option.provider}</div></td>
+                        <td>{option.tier}/4</td>
+                        <td className="num">{formatUSD(option.monthlyCost)}</td>
+                        <td className="muted">{option.tradeoff}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+
+          {report.verdict === "big-savings" && (
+            <div className="cta-box">
+              <h3>Saving over $1,000/month? Meterline can capture more.</h3>
+              <p className="muted">
+                At this scale, committed-use capacity (modelled here at 20% off
+                list) is worth a conversation. Save your report below and tick
+                “book a call” — no obligation, and the report is yours either way.
+              </p>
+            </div>
+          )}
+          {report.verdict === "already-efficient" && (
+            <div className="cta-box">
+              <h3>Honestly? Your setup already looks efficient.</h3>
+              <p className="muted">
+                We found under $50/month of verifiable savings, so we will not
+                invent a bigger number. Leave your email below for price-drop
+                alerts on your stack instead — if a cheaper model lands, we rerun
+                your numbers and tell you.
+              </p>
+            </div>
+          )}
+
+          <h3 style={{ marginTop: 26 }}>Save &amp; share this report</h3>
+          <p className="muted small">
+            The public link shows models, volumes and savings — never your email
+            or company. Email is only asked now, after your results.
+          </p>
+          <div className="grid">
+            <div>
+              <label htmlFor="lead-email">Email</label>
+              <input
+                id="lead-email" type="email" autoComplete="email"
+                value={lead.email}
+                onChange={(e) => setLead({ ...lead, email: e.target.value })}
+                placeholder="you@company.com"
+              />
+            </div>
+            <div>
+              <label htmlFor="lead-company">Company (optional)</label>
+              <input
+                id="lead-company" autoComplete="organization"
+                value={lead.company}
+                onChange={(e) => setLead({ ...lead, company: e.target.value })}
+              />
+            </div>
+            <div>
+              <label htmlFor="lead-role">Role (optional)</label>
+              <input
+                id="lead-role"
+                value={lead.role}
+                onChange={(e) => setLead({ ...lead, role: e.target.value })}
+                placeholder="e.g. Founding engineer"
+              />
+            </div>
+            <div>
+              <label htmlFor="lead-band">Monthly LLM spend</label>
+              <select
+                id="lead-band"
+                value={lead.spendBand}
+                onChange={(e) => setLead({ ...lead, spendBand: e.target.value })}
+              >
+                <option value="unknown">Prefer not to say</option>
+                <option value="under-500">Under $500</option>
+                <option value="500-5000">$500 – $5,000</option>
+                <option value="5000-25000">$5,000 – $25,000</option>
+                <option value="25000-plus">$25,000+</option>
+              </select>
+            </div>
+          </div>
+          <div className="row">
+            <button className="btn" type="button" disabled={leadBusy} onClick={() => submitLead("report")}>
+              {leadBusy ? "Saving…" : "Email me this report"}
+            </button>
+            {report.verdict === "big-savings" && (
+              <button className="btn secondary" type="button" disabled={leadBusy} onClick={() => submitLead("call")}>
+                Save + book a Meterline call
+              </button>
+            )}
+            {report.verdict === "already-efficient" && (
+              <button className="btn secondary" type="button" disabled={leadBusy} onClick={() => submitLead("price-alerts")}>
+                Alert me on price drops
+              </button>
+            )}
+            <button className="btn secondary" type="button" disabled={shareBusy} onClick={() => void createShareLink()}>
+              {shareBusy ? "Creating link…" : "Create share link"}
+            </button>
+          </div>
+          {leadMessage && (
+            <div className={`notice ${leadMessage.kind}`} role="status">{leadMessage.text}</div>
+          )}
+          {shareUrl && (
+            <div className="notice ok" role="status">
+              Public report: <a href={shareUrl}>{shareUrl}</a>{" "}
+              <button
+                className="btn secondary small"
+                type="button"
+                onClick={() => void navigator.clipboard?.writeText(shareUrl)}
+              >
+                Copy
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      <section className="panel" id="how">
+        <h2>How it works</h2>
+        <p className="muted">
+          TokenTrim checks four levers in a fixed order — route easy requests to a
+          small model, downgrade what remains to the cheapest model that meets
+          your quality bar, cache the repeated prefix, then batch what can wait.
+          Every price traces to an official provider pricing page checked on
+          21 Dec 2026; where a provider does not publish a cache price, we claim
+          no caching saving rather than guessing. Meterline savings assume a flat
+          20% off list for committed capacity and are shown separately.
+        </p>
+      </section>
+
+      <section className="panel faq" id="faq">
+        <h2>FAQ</h2>
+        <h3>How accurate are these numbers?</h3>
+        <p>They are list-price estimates from your volumes, not a bill prediction. Token counts vary by tokenizer, and quality must be validated on your prompts before switching.</p>
+        <h3>What data do you store?</h3>
+        <p>Only what you submit: workload lines for a shareable report, and your email/company if you ask us to save it. The public link strips email and company.</p>
+        <h3>Does the AI decide my savings?</h3>
+        <p>No. AI only turns your description into form fields. Every calculation is deterministic code you can audit in the repository.</p>
+        <h3>What if I already optimise?</h3>
+        <p>Tell us per workload line, and we measure savings against that baseline. If there is little left, we say so.</p>
+        <h3>What is Meterline?</h3>
+        <p>A fictional company in this assignment brief, selling discounted committed-use LLM capacity with a routing gateway. TokenTrim is the free audit tool that finds teams who would benefit.</p>
+      </section>
+
+      <footer>
+        TokenTrim by Meterline — built for the Credex Web Development Intern
+        Assignment (Round 1). Prices checked 21 Dec 2026; re-verify before
+        committing spend.
+      </footer>
+    </main>
+  );
+}
