@@ -766,7 +766,7 @@ export default function Home() {
                     onChange={(e) => updateLine(line.id, { batchableShare: Number(e.target.value) / 100 })}
                   />
                 </div>
-                <div>
+                <div className="checkbox-row">
                   <label className="checkbox" htmlFor={`${line.id}-already`}>
                     <input
                       id={`${line.id}-already`}

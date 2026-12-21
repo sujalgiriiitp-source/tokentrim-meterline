@@ -158,8 +158,8 @@ export function WaterfallChart({ report, includeMeterline = false }: { report: R
       { label: "Batch", value: -batch, kind: "down" as const },
       ...(includeMeterline
         ? [
-            { label: "Meterline −20%", value: -(report.optimizedMonthly - report.meterlineMonthly), kind: "down" as const },
-            { label: "With Meterline", value: report.meterlineMonthly, kind: "total" as const },
+            { label: "Meterline", value: -(report.optimizedMonthly - report.meterlineMonthly), kind: "down" as const },
+            { label: "Final", value: report.meterlineMonthly, kind: "total" as const },
           ]
         : [{ label: "Optimized", value: report.optimizedMonthly, kind: "total" as const }]),
     ];
