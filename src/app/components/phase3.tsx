@@ -507,7 +507,7 @@ export function ShareCardPreview({
         <span className="share-badge">{scenario || includeMeterline ? "Scenario preview" : "Public report"}</span>
       </div>
       <div className="share-save">{formatUSD(annualSaving)}/yr</div>
-      <p className="share-sub">potential LLM saving found (−{pct}% of current bill)</p>
+      <p className="share-sub">potential LLM saving found ({pct === 0 ? "0%" : `−${pct}%`} of current bill)</p>
       <div className="share-rows">
         <span>Current <strong className="strike">{formatUSD(report.currentMonthly)}/mo</strong></span>
         <span>{includeMeterline ? "With Meterline −20%" : "Optimized"} <strong>{formatUSD(optimized)}/mo</strong></span>

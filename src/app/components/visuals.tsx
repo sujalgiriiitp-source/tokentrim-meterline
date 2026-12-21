@@ -221,7 +221,7 @@ export function SavingsSimulator() {
             />
           </svg>
           <div className="sim-donut-center" aria-hidden="true">
-            <div className="sim-pct">−{savingPct}%</div>
+            <div className="sim-pct">{savingPct === 0 ? "0%" : `−${savingPct}%`}</div>
             <div className="sim-pct-label">of current bill</div>
           </div>
         </div>

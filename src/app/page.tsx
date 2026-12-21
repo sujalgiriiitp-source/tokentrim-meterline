@@ -187,6 +187,18 @@ export default function Home() {
       ),
     );
 
+  const resetToExample = () => {
+    try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+    setLines(EXAMPLE.map((l) => ({ ...l, inferredFields: [] })));
+    setDescription(DEFAULT_DESCRIPTION);
+    setIntakeMessage(null);
+    setShowResults(false);
+    setShareUrl(null);
+    setScenarioQuality(null);
+    setIncludeMeterline(false);
+    pushToast("Reset to the example workload");
+  };
+
   async function runIntake() {
     setIntakeBusy(true);
     setIntakeMessage(null);
@@ -525,7 +537,7 @@ export default function Home() {
 
       <section className="panel reveal console-panel" id="audit" aria-labelledby="intake-heading">
         <div className="section-eyebrow"><span>02</span> AI intake</div>
-        <h2 id="intake-heading"><span className="step-num" aria-hidden="true">1</span>Describe it in plain English</h2>
+        <h2 id="intake-heading">Describe it in plain English</h2>
         <p className="sub">
           Example: “We run a support chatbot on GPT-6.3 Astra, about 200k chats a
           month, roughly 2,500 tokens in and 600 out, half the prompt is the same
@@ -574,7 +586,7 @@ export default function Home() {
 
       <section className="panel reveal" id="workload" aria-labelledby="form-heading">
         <div className="section-eyebrow"><span>03</span> Workbench</div>
-        <h2 id="form-heading"><span className="step-num" aria-hidden="true">2</span>Check your workload lines</h2>
+        <h2 id="form-heading">Check your workload lines</h2>
         <p className="sub">
           One line per job. Your entries are saved in this browser across reloads.
           The example below is pre-filled so you can see the shape — replace it with yours.
@@ -625,9 +637,10 @@ export default function Home() {
                     ))}
                   </select>
                 </div>
-                <div>
+                <div className="wide">
                   <label htmlFor={`${line.id}-model`}>Current model</label>
                   <select
+                    className="model-select"
                     id={`${line.id}-model`}
                     value={line.modelId}
                     onChange={(e) => updateLine(line.id, { modelId: e.target.value })}
@@ -778,6 +791,9 @@ export default function Home() {
           >
             + Add workload line
           </button>
+          <button className="btn secondary" type="button" onClick={resetToExample}>
+            Reset to example
+          </button>
           <button className="btn" type="button" onClick={calculate}>
             Calculate my savings
           </button>
@@ -895,7 +911,9 @@ export default function Home() {
                           {line.currentCost > 0 && (
                             <span className={`delta-badge${option.monthlyCost < line.currentCost ? " down" : " up"}`}>
                               {option.monthlyCost < line.currentCost
-                                ? `−${Math.round((1 - option.monthlyCost / line.currentCost) * 100)}%`
+                                ? Math.round((1 - option.monthlyCost / line.currentCost) * 100) === 0
+                                  ? "0%"
+                                  : `−${Math.round((1 - option.monthlyCost / line.currentCost) * 100)}%`
                                 : `+${Math.round((option.monthlyCost / line.currentCost - 1) * 100)}%`}
                             </span>
                           )}

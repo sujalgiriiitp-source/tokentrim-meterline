@@ -53,9 +53,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   position: sticky; top: 14px; z-index: 50;
   display: flex; justify-content: space-between; align-items: center; gap: 16px;
   padding: 12px 18px; margin-top: 14px;
-  background: rgba(5, 7, 13, 0.98);
-  backdrop-filter: blur(16px) saturate(1.4);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  background: #05070d;
   border: 1px solid var(--border);
   border-radius: 16px;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
@@ -223,7 +221,7 @@ input, select, textarea {
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 12px 14px;
+  padding: 12px 18px 12px 14px;
   font: inherit; font-size: 0.99rem;
   transition: border-color .18s, box-shadow .18s, background .18s;
 }
@@ -589,11 +587,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-of
 }
 
 /* ---------- Phase 2b: console, form polish, tables, FAQ, footer ---------- */
-.topbar {
-  background: rgba(5, 7, 13, 0.98);
-  backdrop-filter: blur(18px) saturate(1.25);
-  -webkit-backdrop-filter: blur(18px) saturate(1.25);
-}
+.topbar { background: #05070d; }
 .stat .v, .lever .amt, .catalog-price, .sim-bar-amt, td.num { font-variant-numeric: tabular-nums; }
 
 /* Depth in lower sections */
@@ -945,3 +939,6 @@ html { scrollbar-color: rgba(46,230,200,.55) #070b14; }
   background: rgba(46,230,200,.45); border-radius: 999px; border: 0;
 }
 .palette-item:last-child { margin-bottom: 2px; }
+
+.model-select { font-size: 0.92rem; }
+.line-card input { padding-right: 20px; }
