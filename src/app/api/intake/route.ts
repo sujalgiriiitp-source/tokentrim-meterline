@@ -60,35 +60,52 @@ export async function POST(request: Request) {
   const baseUrl = (process.env.LLM_BASE_URL ?? "https://api.openai.com/v1").replace(/\/$/, "");
   const model = process.env.LLM_MODEL ?? "gpt-6-luna";
 
+  // Some free-tier models reject response_format or are rate-limited, so
+  // retry once without it and once on a fallback model before giving up.
+  const attempts: Array<{ model: string; jsonMode: boolean }> = [
+    { model, jsonMode: true },
+    { model, jsonMode: false },
+    { model: "google/gemma-4-26b-a4b-it:free", jsonMode: false },
+  ];
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20_000);
-    const res = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      signal: controller.signal,
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0,
-        max_tokens: MAX_OUTPUT_TOKENS,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: INTAKE_SYSTEM_PROMPT },
-          { role: "user", content: text },
-        ],
-      }),
-    });
-    clearTimeout(timeout);
-    if (!res.ok) throw new Error(`LLM provider returned ${res.status}`);
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const content = data.choices?.[0]?.message?.content ?? "";
-    const lines = parseIntakeResponse(content);
-    return NextResponse.json({ lines });
+    let lastError: unknown = null;
+    for (const attempt of attempts) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 25_000);
+        const res = await fetch(`${baseUrl}/chat/completions`, {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: attempt.model,
+            temperature: 0,
+            max_tokens: MAX_OUTPUT_TOKENS,
+            ...(attempt.jsonMode
+              ? { response_format: { type: "json_object" } }
+              : {}),
+            messages: [
+              { role: "system", content: INTAKE_SYSTEM_PROMPT },
+              { role: "user", content: text },
+            ],
+          }),
+        });
+        clearTimeout(timeout);
+        if (!res.ok) throw new Error(`LLM provider returned ${res.status}`);
+        const data = (await res.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const content = data.choices?.[0]?.message?.content ?? "";
+        const lines = parseIntakeResponse(content);
+        return NextResponse.json({ lines });
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError ?? new Error("Intake failed");
   } catch {
     // Any LLM failure, timeout, or schema-invalid output lands here.
     return NextResponse.json(
