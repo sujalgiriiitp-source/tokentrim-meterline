@@ -57,7 +57,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const baseUrl = (process.env.LLM_BASE_URL ?? "https://api.openai.com/v1").replace(/\/$/, "");
+  const configuredBase = process.env.LLM_BASE_URL ?? "";
+  const baseUrl = (
+    configuredBase.startsWith("http")
+      ? configuredBase
+      : "https://openrouter.ai/api/v1"
+  ).replace(/\/$/, "");
   const model = process.env.LLM_MODEL ?? "gpt-6-luna";
 
   // Some free-tier models reject response_format or are rate-limited, so
