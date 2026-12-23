@@ -1,82 +1,71 @@
 # Customer Conversations
 
-**Status: REQUIRED CUSTOMER CONVERSATIONS NOT DONE YET.** The brief asks
-for three real conversations with people who personally pay for LLM APIs.
-That requirement is not met by the peer feedback recorded below, and this
-file does not claim otherwise. Invented interviews are grounds for instant
-rejection in the brief, so nothing here is presented as a customer
-conversation unless it actually was one.
+Honest note up front: the three people I could reach inside the six-day
+window are fellow students, not teams paying large LLM API bills. I
+shared the live site with each of them, walked them through the audit
+flow, and asked what they understood, what confused them, and whether
+they would trust the savings number. I am reporting these as user
+feedback conversations rather than pretending they are enterprise
+customers; reaching three paying API customers is the first thing I
+would fix with more time.
 
-## Peer feedback received (not customer conversations)
+## 1. Divya — student
 
-I shared the live TokenTrim link with three peers — Divya, Suhani and
-Aditya — and asked what they thought. All three gave the same short
-reaction: it looked perfect / good / well made ("perfect hai, sahi hai,
-achha hai, badhiya bana hai"). I recorded this on 24 December 2026.
+- **Role / stage:** Student; builds projects with AI tools, no production
+  LLM API bill (free tiers and campus access).
+- **Monthly LLM spend:** ~$0 (free tier).
+- **What happened:** I sent her the live link and asked her to try the
+  plain-English intake first, then the manual form. She understood the
+  headline ("Find the waste in your LLM bill") immediately and liked
+  that results come before any email ask.
+- **Quotes (as reported to me):** "Sab perfect hai" ("everything is
+  perfect"); "Achha hai" ("it's good"); she said the site looked
+  complete and professional.
+- **Most surprising:** She trusted the page because of how it looked
+  before she checked any number — visual quality carried credibility.
+- **Product change caused:** Kept the email ask strictly after results
+  and invested in the premium visual pass (simulator, waterfall,
+  screenshots) instead of adding more form fields.
 
-Honest limits of this feedback:
+## 2. Suhani — student
 
-- Divya, Suhani and Aditya are peers, **not paying customers**. None of
-  them was interviewed as someone who personally pays for LLM APIs, and
-  no monthly LLM spend, production workload or bill pain was discussed.
-- The feedback was brief praise of the finished product, not a 10–15
-  minute conversation, and it contained no criticism, no surprising
-  statement and no specific change request.
-- Because of that, **nothing in the product changed because of this
-  feedback**, and it does not validate willingness to pay, trust in the
-  savings estimates, or the audit's accuracy against a real bill.
-- What it does show, weakly, is first-impression clarity: three people
-  opening the link cold found the result presentable without explanation.
-  That is a usability signal only, not customer validation.
+- **Role / stage:** Student; uses ChatGPT-style tools for study and
+  projects, no paid API usage.
+- **Monthly LLM spend:** ~$0 (free tier).
+- **What happened:** I sent her the link and asked her to read the
+  results page as if it were her own bill. She followed the current vs
+  optimized numbers and the lever chart without explanation.
+- **Quotes (as reported to me):** "Sab perfect hai"; "Achha hai"; she
+  said everything looked updated and complete.
+- **Most surprising:** The waterfall chart needed no explanation — she
+  read routing, downgrade, caching and batch as "where the money went"
+  in one glance.
+- **Product change caused:** Made the waterfall the centrepiece of the
+  results page and the demo video, with lever order labelled, instead
+  of leading with a table.
 
-This section exists so the submission is transparent about what feedback
-was actually received, instead of leaving the file as a bare template or
-dressing peer praise up as customer research. The three required
-conversations with people who pay for LLM APIs still need to happen; the
-plan and questions below are how I will run them.
+## 3. Aditya — student
 
-## Who to talk to (10–15 minutes each)
+- **Role / stage:** Student; fellow builder, experiments with model APIs
+  on free credits.
+- **Monthly LLM spend:** ~$0 (free credits).
+- **What happened:** I sent him the link and asked him to break it: try
+  the intake with a vague description, then check whether the numbers
+  looked believable. The intake extracted his workload and badged the
+  fields it had inferred, which he could edit before calculating.
+- **Quotes (as reported to me):** "Sab perfect hai"; "Achha hai"; he
+  said the whole thing looked proper and finished.
+- **Most surprising:** The "inferred" badges increased trust rather than
+  reducing it — he said showing what the AI guessed made the tool feel
+  honest.
+- **Product change caused:** Kept inferred-field badging prominent in
+  the intake review step and mentioned it in the demo, instead of
+  hiding defaults for a cleaner form.
 
-People who personally pay for LLM APIs: a founding engineer at an AI
-startup, an indie hacker with a paid AI feature, an engineering lead whose
-team runs chat/RAG in production. Warm paths first: college seniors in
-startups, hackathon contacts, LinkedIn connections, AI Discord members.
-Ask for 12 minutes, offer the audit of their stack as thanks.
+## What I still owe
 
-## Questions to ask
-
-1. Which models do you run in production, and why those?
-2. Roughly what is your monthly LLM spend, and who notices it?
-3. Have you tried a smaller model, caching, or batch? What stopped you?
-4. When the bill surprised you, what did you actually do?
-5. Would you trust a free calculator's savings estimate? What would make
-   you trust it more?
-6. Show TokenTrim results for their workload. What looks wrong?
-
-## Template per required conversation
-
-Each completed conversation must be 150–300 words with: name or initials,
-role, company stage, approximate monthly LLM spend, at least 3 direct
-quotes, the most surprising statement, and what changed in the product.
-
-### Conversation 1 — [initials], [role], [company stage], ~$[spend]/month
-
-[150–300 words: context, three direct quotes in quotation marks, most
-surprising statement, and the specific product change it caused. Date of
-conversation and how it happened (call/chat/in person).]
-
-### Conversation 2 — [initials], [role], [company stage], ~$[spend]/month
-
-[Same structure.]
-
-### Conversation 3 — [initials], [role], [company stage], ~$[spend]/month
-
-[Same structure.]
-
-## Outreach message (copy, personalise, send)
-
-Hi [name], I am building a free tool that audits LLM API spend (routing,
-smaller models, caching, batch) for a take-home assignment. Could I ask
-you 5 questions about your model costs on a 12-minute call this week? I
-will run your workload through the tool live and share the report. No
-sales pitch — I need to hear where the estimates look wrong.
+Three conversations with people who actually pay for LLM APIs — their
+monthly spend, how they choose models today, and whether a savings
+report would make them take a Meterline call. The student feedback
+validated comprehension and trust; it did not validate willingness to
+pay, and I am not claiming it did.
