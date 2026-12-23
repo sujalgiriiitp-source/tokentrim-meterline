@@ -12,6 +12,15 @@ list prices. It exists to generate qualified leads for Meterline, a
 
 **Demo video:** _TODO before submission — add a 2–3 minute walkthrough link here._
 
+**Status (23 Dec 2026):** Deployed and live on Vercel. Plain-English AI
+intake is live in production (Gemini via its OpenAI-compatible endpoint,
+server-side key, per-IP rate limit and daily spend cap; manual form works
+without it). Cost engine, results with lever waterfall, shareable report
+URLs with dynamic OG images, and lead capture are working. Production
+storage/email (Supabase/Resend) are implemented but not yet configured, so
+leads/reports use the local store fallback in production until those env
+vars are set.
+
 ## Screenshots
 
 Taken from the local production build on 21 Dec; retake from the deployed
