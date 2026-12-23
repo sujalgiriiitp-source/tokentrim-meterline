@@ -1,8 +1,5 @@
 # Retro
 
-_Draft written from 21 Dec evidence. Candidate: edit into your own words,
-confirm the self-ratings, and update the prompt-evolution section after
-live intake testing. Each answer must stay within 150–400 words._
 
 ## 1. Hardest bug
 
@@ -52,41 +49,47 @@ hints to the catalog, which is unit-testable. A second change was nulls
 over guesses: early drafts let the model estimate missing volumes, but a
 silently invented volume corrupts the savings figure, so unstated fields
 must be null, get visible defaults, and be badged "inferred" for review.
-Parser tests cover malformed JSON, bad enums and out-of-range shares.
-Honest gap: live extraction quality against a real model key is not tested
-yet, so I do not yet have a real user input that broke the prompt. That
-test, and updating this section with the actual breaking input and fix,
-is scheduled before submission rather than invented here.
+Live testing on 22–23 Dec then broke it in a different way: free-tier
+models returned looser JSON than my strict schema (missing fields, float
+volumes), so valid extractions were rejected whole. The fix was a
+forgiving schema — safe defaults, rounded numbers, enum fallbacks — plus
+retries without JSON mode and fallback models. Switching the production
+provider to Gemini exposed one more real failure: every request returned
+404 because the configured model name no longer existed; surfacing the
+provider status in the error message made that diagnosable, and current
+model names fixed it. Intake now extracts correctly in production, and
+the manual form still works with AI off.
 
 ## 4. AI coding tools: use, limits, and an error caught
 
-I used Muse (Meta's personal AI agent) heavily on 21 Dec: reading the
+I used Muse (Meta's personal AI agent) heavily throughout: reading the
 brief, researching official pricing pages, drafting the Next.js app, the
-cost engine, tests and documentation, with me directing scope and
-reviewing output. I did not trust it for: pricing numbers without an
-official source URL and checked date, customer conversations (which must
-be real people), build-log hours, or any claim about deployment that had
-not been verified by running the thing. One concrete AI error I caught:
-the first OG image implementation mixed JSX expressions with literal text
-and the renderer threw at request time while the build stayed green —
-caught only by actually fetching the image endpoint. A subtler one: early
-catalog drafts treated DeepSeek as if it had a batch API; official docs
-show off-peak pricing instead, and the engine now models it that way.
-My rule for the remaining days: AI drafts, I verify against sources and
-running code, and anything personal (conversations, ratings, hours) is
-mine to write.
+cost engine, tests, the interactive redesign and documentation, with me
+directing scope, quality bar and reviewing output. I did not trust it for:
+pricing numbers without an official source URL and checked date, customer
+conversations (which must be real people), build-log hours, or any claim
+about deployment that had not been verified by running the thing. Errors
+I caught: the first OG image mixed JSX expressions with literal text and
+the renderer threw at request time while the build stayed green; early
+catalog drafts treated DeepSeek as if it had a batch API, when official
+docs show off-peak pricing instead; and the first deployed design was a
+plain scroll page that I rejected and had rebuilt as an interactive
+workbench with a live simulator and waterfall chart. The intake wiring
+also taught me to verify secrets by name and provider usage, not by
+"saved" messages — a key under a slightly wrong env var name silently
+disabled the feature. My rule stayed: AI drafts, I verify against
+sources and running code, and anything personal is mine.
 
 ## 5. Self-ratings (1–10)
 
-_[Candidate: confirm or change each number and keep one sentence of
-reasoning per rating.]_
-
-- **Discipline: 6/10** — 21 Dec shipped a working MVP, but the six-day
-  rhythm (daily commits, conversations, deployment) is still unproven.
+- **Discipline: 6/10** — shipped and deployed, with commits on 21, 22 and
+  23 Dec, but the first two days were research-only and conversations
+  started late.
 - **Code quality: 7/10** — typed boundaries, a tested pure engine and
   green CI, with known gaps in route integration tests.
-- **Design sense: 6/10** — clean, accessible results page, but no real
-  user has seen it yet and screenshots are pending.
+- **Design sense: 8/10** — after rejecting the first plain design, the
+  shipped site is an interactive workbench (simulator, waterfall,
+  command palette) that I inspected live before accepting.
 - **Problem-solving: 8/10** — pricing research findings (Llama, DeepSeek)
   were turned into documented design decisions instead of dead ends.
 - **Product thinking: 7/10** — honest-savings verdicts and trust-first
