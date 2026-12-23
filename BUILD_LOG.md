@@ -41,3 +41,11 @@ Days 5-6 (23-24 Dec): add one entry per day in the same format, on the day.
 A day off still gets an entry with 0 hours and a one-line reason.
 Do not backfill or invent entries; git history is compared with this log.
 -->
+
+## Day 5 — 2026-12-23
+
+- **Hours worked:** _[Candidate: fill in your real hours.]_
+- **Shipped today:** Hardened plain-English intake: retry without JSON mode, fallback models, forgiving schema validation for free-tier model output, and support for Gemini's OpenAI-compatible endpoint. Configured Gemini intake in Vercel production env vars (key saved by candidate; base URL/model set to Gemini). Verified env var names/times in Vercel before testing.
+- **Learned:** A key saved under a slightly wrong env var name silently disables intake, and free-tier models often return looser JSON than a strict schema expects — validation should coerce safe defaults instead of rejecting the whole extraction.
+- **Stuck on:** Customer conversations still need 3 real people; Supabase/Resend, demo video link, and final submission remain.
+- **Tomorrow:** Final checks (Lighthouse, screenshots, CI), complete remaining docs honestly, and submit before the 24 Dec 11:59 PM IST deadline.
