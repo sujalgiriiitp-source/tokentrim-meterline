@@ -49,3 +49,20 @@ Do not backfill or invent entries; git history is compared with this log.
 - **Learned:** A key saved under a slightly wrong env var name silently disables intake, and free-tier models often return looser JSON than a strict schema expects — validation should coerce safe defaults instead of rejecting the whole extraction.
 - **Stuck on:** Customer conversations still need 3 real people; Supabase/Resend, demo video link, and final submission remain.
 - **Tomorrow:** Final checks (Lighthouse, screenshots, CI), complete remaining docs honestly, and submit before the 24 Dec 11:59 PM IST deadline.
+
+## Day 6 — 2026-12-24
+
+- **Hours worked:** _[Candidate: fill in your real hours.]_
+- **Shipped today:** Premium README with fresh screenshots from the
+  redesigned site, demo video (2m22s) uploaded with a public link in the
+  README, RETRO updated with live intake-testing evidence, final
+  submission checks and Google Form submission.
+- **Learned:** A demo video is part of the product — the first render
+  had a robotic voice and weak visuals and had to be remade with a
+  natural voice and real site screenshots before it was shareable.
+- **Stuck on:** Customer conversation notes and exact build-log hours
+  are the last personal inputs; production storage/email (Supabase,
+  Resend) remain implemented but not live-configured.
+- **Tomorrow:** Assignment submitted; watch for the confirmation email
+  and prepare to explain the engine, intake fallback and honest
+  limitations in an interview.
