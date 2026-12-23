@@ -31,15 +31,17 @@ describe("intake validation", () => {
     expect(lines[0].inferredFields).toContain("avgInputTokens");
   });
 
-  it("rejects malformed JSON and schema-invalid output", () => {
+  it("rejects malformed JSON and out-of-range output, coerces unknown enums", () => {
     expect(() => parseIntakeResponse("sorry, I cannot help")).toThrow();
-    expect(() =>
-      parseIntakeResponse(
-        JSON.stringify({
-          lines: [{ label: "x", taskType: "banana", quality: "good-enough" }],
-        }),
-      ),
-    ).toThrow();
+    // Free models sometimes invent enum values; those fall back to safe
+    // defaults instead of failing the whole intake.
+    const coerced = parseIntakeResponse(
+      JSON.stringify({
+        lines: [{ label: "x", taskType: "banana", quality: "good-enough" }],
+      }),
+    );
+    expect(coerced).toHaveLength(1);
+    expect(coerced[0].taskType).toBe("chat");
     expect(() =>
       parseIntakeResponse(
         JSON.stringify({

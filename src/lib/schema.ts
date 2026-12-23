@@ -63,18 +63,28 @@ export type Workload = z.infer<typeof workloadSchema>;
  * WorkloadLine (no id, model may be named in words) — code maps and
  * validates it into real workload lines; the LLM never does cost math.
  */
+const intakeNumber = (max: number) =>
+  z
+    .number()
+    .min(0)
+    .max(max)
+    .transform((value) => Math.round(value))
+    .nullable()
+    .optional()
+    .default(null);
+
 export const intakeLineSchema = z.object({
-  label: z.string().min(1).max(80),
-  providerHint: z.string().max(40).nullable(),
-  modelHint: z.string().max(80).nullable(),
-  requestsPerMonth: z.number().int().min(0).max(1_000_000_000).nullable(),
-  avgInputTokens: z.number().int().min(0).max(2_000_000).nullable(),
-  avgOutputTokens: z.number().int().min(0).max(500_000).nullable(),
-  taskType: z.enum(TASK_TYPES),
-  quality: z.enum(QUALITY_LEVELS),
-  cacheableShare: share.nullable(),
-  batchableShare: share.nullable(),
-  inferredFields: z.array(z.string().max(40)).max(12),
+  label: z.string().min(1).max(80).catch("Workload"),
+  providerHint: z.string().max(40).nullable().optional().default(null),
+  modelHint: z.string().max(80).nullable().optional().default(null),
+  requestsPerMonth: intakeNumber(1_000_000_000),
+  avgInputTokens: intakeNumber(2_000_000),
+  avgOutputTokens: intakeNumber(500_000),
+  taskType: z.enum(TASK_TYPES).catch("chat"),
+  quality: z.enum(QUALITY_LEVELS).catch("good-enough"),
+  cacheableShare: share.nullable().optional().default(null),
+  batchableShare: share.nullable().optional().default(null),
+  inferredFields: z.array(z.string().max(40)).max(12).optional().default([]),
 });
 export type IntakeLine = z.infer<typeof intakeLineSchema>;
 

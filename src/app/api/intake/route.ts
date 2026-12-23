@@ -89,6 +89,7 @@ export async function POST(request: Request) {
             model: attempt.model,
             temperature: 0,
             max_tokens: MAX_OUTPUT_TOKENS,
+            reasoning: { exclude: true },
             ...(attempt.jsonMode
               ? { response_format: { type: "json_object" } }
               : {}),
