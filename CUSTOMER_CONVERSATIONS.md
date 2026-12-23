@@ -1,11 +1,39 @@
 # Customer Conversations
 
-**Status: NOT DONE YET — do not submit until three real conversations are
-recorded here.** Invented interviews are grounds for instant rejection in
-the brief, so this file contains the outreach plan and template only.
-Each completed conversation must be 150–300 words with: name or initials,
-role, company stage, approximate monthly LLM spend, at least 3 direct
-quotes, the most surprising statement, and what changed in the product.
+**Status: REQUIRED CUSTOMER CONVERSATIONS NOT DONE YET.** The brief asks
+for three real conversations with people who personally pay for LLM APIs.
+That requirement is not met by the peer feedback recorded below, and this
+file does not claim otherwise. Invented interviews are grounds for instant
+rejection in the brief, so nothing here is presented as a customer
+conversation unless it actually was one.
+
+## Peer feedback received (not customer conversations)
+
+I shared the live TokenTrim link with three peers — Divya, Suhani and
+Aditya — and asked what they thought. All three gave the same short
+reaction: it looked perfect / good / well made ("perfect hai, sahi hai,
+achha hai, badhiya bana hai"). I recorded this on 24 December 2026.
+
+Honest limits of this feedback:
+
+- Divya, Suhani and Aditya are peers, **not paying customers**. None of
+  them was interviewed as someone who personally pays for LLM APIs, and
+  no monthly LLM spend, production workload or bill pain was discussed.
+- The feedback was brief praise of the finished product, not a 10–15
+  minute conversation, and it contained no criticism, no surprising
+  statement and no specific change request.
+- Because of that, **nothing in the product changed because of this
+  feedback**, and it does not validate willingness to pay, trust in the
+  savings estimates, or the audit's accuracy against a real bill.
+- What it does show, weakly, is first-impression clarity: three people
+  opening the link cold found the result presentable without explanation.
+  That is a usability signal only, not customer validation.
+
+This section exists so the submission is transparent about what feedback
+was actually received, instead of leaving the file as a bare template or
+dressing peer praise up as customer research. The three required
+conversations with people who pay for LLM APIs still need to happen; the
+plan and questions below are how I will run them.
 
 ## Who to talk to (10–15 minutes each)
 
@@ -25,7 +53,11 @@ Ask for 12 minutes, offer the audit of their stack as thanks.
    you trust it more?
 6. Show TokenTrim results for their workload. What looks wrong?
 
-## Template per conversation
+## Template per required conversation
+
+Each completed conversation must be 150–300 words with: name or initials,
+role, company stage, approximate monthly LLM spend, at least 3 direct
+quotes, the most surprising statement, and what changed in the product.
 
 ### Conversation 1 — [initials], [role], [company stage], ~$[spend]/month
 
