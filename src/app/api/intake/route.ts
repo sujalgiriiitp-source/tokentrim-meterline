@@ -121,10 +121,14 @@ export async function POST(request: Request) {
       }
     }
     throw lastError ?? new Error("Intake failed");
-  } catch {
+  } catch (error) {
     // Any LLM failure, timeout, or schema-invalid output lands here.
+    const detail =
+      error instanceof Error ? error.message.slice(0, 120) : "unknown error";
     return NextResponse.json(
-      { error: "AI intake could not read that reliably, so nothing was filled in. Please use the manual form below — it takes about a minute." },
+      {
+        error: `AI intake could not read that reliably (${detail}), so nothing was filled in. Please use the manual form below — it takes about a minute.`,
+      },
       { status: 502 },
     );
   }
