@@ -67,11 +67,17 @@ export async function POST(request: Request) {
 
   // Some free-tier models reject response_format or are rate-limited, so
   // retry once without it and once on a fallback model before giving up.
-  const attempts: Array<{ model: string; jsonMode: boolean }> = [
-    { model: "liquid/lfm-3-1.7b:free", jsonMode: false },
-    { model: "google/gemma-4-26b-a4b-it:free", jsonMode: false },
-    { model, jsonMode: false },
-  ];
+  const attempts: Array<{ model: string; jsonMode: boolean }> =
+    baseUrl.includes("openrouter")
+      ? [
+          { model: "liquid/lfm-3-1.7b:free", jsonMode: false },
+          { model: "google/gemma-4-26b-a4b-it:free", jsonMode: false },
+          { model, jsonMode: false },
+        ]
+      : [
+          { model, jsonMode: true },
+          { model, jsonMode: false },
+        ];
   try {
     let lastError: unknown = null;
     for (const attempt of attempts) {
@@ -89,7 +95,9 @@ export async function POST(request: Request) {
             model: attempt.model,
             temperature: 0,
             max_tokens: MAX_OUTPUT_TOKENS,
-            reasoning: { exclude: true },
+            ...(baseUrl.includes("openrouter")
+              ? { reasoning: { exclude: true } }
+              : {}),
             ...(attempt.jsonMode
               ? { response_format: { type: "json_object" } }
               : {}),
