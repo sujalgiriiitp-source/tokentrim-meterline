@@ -18,7 +18,7 @@ batch pricing**, calculated deterministically from published list prices.
 **[▶ Live demo](https://tokentrim-meterline-ten.vercel.app)** ·
 **[GitHub repo](https://github.com/sujalgiriiitp-source/tokentrim-meterline)**
 
-**Demo video:** _TODO before submission — add a 2–3 minute walkthrough link here._
+**Demo video:** [Watch the 2-minute walkthrough](https://drive.google.com/file/d/1cEKNF81Z8ytDC-k9Ra-XsGm74ev8tP0c/view?usp=sharing)
 
 </div>
 
@@ -175,7 +175,7 @@ engine, simulator, results, shareable reports with dynamic OG images,
 lead capture, CI green. **Not yet configured:** Supabase/Resend
 production storage and email are implemented but their env vars are not
 set, so production uses the local-store fallback until they are.
-Customer conversations, demo video link, and the six-day build log are
+Customer conversations and the six-day build log are
 tracked in their own files and completed truthfully — nothing in this
 repo claims customers, metrics, or results that have not happened.
 Pricing checked against official provider pages on 21 Dec 2026
