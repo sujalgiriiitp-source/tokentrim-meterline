@@ -75,9 +75,9 @@ export async function POST(request: Request) {
           { model, jsonMode: false },
         ]
       : [
+          { model: "gemini-3.5-flash-lite", jsonMode: false },
+          { model: "gemini-3-flash", jsonMode: false },
           { model, jsonMode: false },
-          { model: "gemini-flash-latest", jsonMode: false },
-          { model: "gemini-2.0-flash", jsonMode: false },
         ];
   try {
     let lastError: unknown = null;
