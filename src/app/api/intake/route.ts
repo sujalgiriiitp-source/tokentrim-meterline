@@ -68,9 +68,9 @@ export async function POST(request: Request) {
   // Some free-tier models reject response_format or are rate-limited, so
   // retry once without it and once on a fallback model before giving up.
   const attempts: Array<{ model: string; jsonMode: boolean }> = [
-    { model, jsonMode: true },
-    { model, jsonMode: false },
+    { model: "liquid/lfm-3-1.7b:free", jsonMode: false },
     { model: "google/gemma-4-26b-a4b-it:free", jsonMode: false },
+    { model, jsonMode: false },
   ];
   try {
     let lastError: unknown = null;
